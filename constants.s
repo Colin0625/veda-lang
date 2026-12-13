@@ -1,0 +1,16 @@
+.equ SYS_READ,  0
+.equ SYS_WRITE, 1
+.equ SYS_OPEN,  2
+.equ SYS_CLOSE, 3
+.equ SYS_EXIT,  60
+
+.equ STDIN,  0
+.equ STDOUT, 1
+.equ STDERR, 2
+
+.equ O_RDONLY, 0
+
+.equ EXIT_SUCCESS, 0
+.equ EXIT_FAILURE, 1
+
+.equ SOURCE_CAPACITY, 4096
