@@ -28,24 +28,6 @@
   ret
 
 
-# .str_len
-# Input:
-#   %rdi = pointer to string
-#
-# Output:
-#   %rax = length of string
-#
-# Clobbers:
-#   None
-.str_len:
-  xorq %rax, %rax     # set %rax to 0
-count_loop:
-  cmpb $0, (%rdi, %rax, 1)
-  je end_loop
-  incq %rax
-  jmp count_loop
-end_loop:
-  ret
 
 
 
@@ -119,6 +101,10 @@ end_loop:
 #   %r12 = number of bytes read
 #   %r13 = source file descriptor
 .load_source:
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+
   movq %rdi, (%rdx)             # save input file name to memory
   movq %rsi, %r14
 
@@ -135,4 +121,8 @@ end_loop:
   call .close_file
 
   movq %r12, %rax
+
+  popq %rdx
+  popq %rsi
+  popq %rdi
   ret
