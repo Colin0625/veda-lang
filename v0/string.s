@@ -11,7 +11,7 @@
 .global .is_number
 .global .int_to_str
 .global .is_operator
-
+.global .is_identifier
 
 
 # .print_str
@@ -133,6 +133,14 @@ end_compare_str_loop_true:
   je end_is_delim_true
   cmpb %r8b, delim_close_curly
   je end_is_delim_true
+  cmpb %r8b, add_op
+  je end_is_delim_true
+  cmpb %r8b, sub_op
+  je end_is_delim_true
+  cmpb %r8b, mlt_op
+  je end_is_delim_true
+  cmpb %r8b, div_op
+  je end_is_delim_true
 
   popq %r12
   movq $0, %rax
@@ -217,6 +225,73 @@ is_number_false:
   movq $0, %rdx
 
 is_number_end:
+  ret
+
+
+
+# .is_identifier
+# Input:
+#   %rdi = pointer to first character
+#   %rsi = length of string
+#
+# Output:
+#   %rax = T/F output
+# Registers:
+#   %r12 = pointer to first character
+#   %r13 = length of string
+#   %r14 = cursor
+.is_identifier:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+
+  movq %rdi, %r12
+  movq %rsi, %r13
+  xorq %r14, %r14
+
+  testq %rsi, %rsi
+  jz is_identifier_false
+
+  movq %r12, %rdi
+  call .is_letter
+  testb %al, %al
+  jnz is_identifier_loop
+  cmpb $'_', (%r12)
+  je is_identifier_loop
+  jmp is_identifier_false
+
+is_identifier_loop:
+  incq %r14
+
+  cmpq %r13, %r14
+  jae is_identifier_true
+
+  leaq (%r12, %r14, 1), %rdi
+  call .is_letter
+  testb %al, %al
+  jnz is_identifier_loop
+
+  cmpb $'_', (%r12, %r14, 1)
+  jz is_identifier_loop
+
+  leaq (%r12, %r14, 1), %rdi
+  call .is_digit
+  testb %al, %al
+  jnz is_identifier_loop
+
+  jmp is_identifier_false
+
+is_identifier_true:
+  movq $1, %rax
+  jmp is_identifier_end
+
+is_identifier_false:
+  movq $0, %rax
+
+is_identifier_end:
+  popq %r14
+  popq %r13
+  popq %r12
   ret
 
 
@@ -311,7 +386,50 @@ int_to_str_end:
 
 
 
+# .is_letter
+# Input:
+#   %rdi = pointer to character
+#
+# Output:
+#   %rax = T/F output
+.is_letter:
+  movzbq (%rdi), %r11
+  cmpb $'a', %r11b
+  jb check_uppercase
+  cmpb $'z', %r11b
+  ja check_uppercase
+  jmp is_letter_true
+check_uppercase:
+  cmpb $'A', %r11b
+  jb is_letter_false
+  cmpb $'Z', %r11b
+  ja is_letter_false
+is_letter_true:
+  movq $1, %rax
+  jmp is_letter_end
+is_letter_false:
+  movq $0, %rax
+is_letter_end:
+  ret
 
 
 
 
+# .is_digiet
+# Input:
+#   %rdi = pointer to character
+#
+# Output:
+#   %rax = T/F output
+.is_digit:
+  movzbq (%rdi), %r11
+  cmpb $'0', %r11b
+  jb is_digit_false
+  cmpb $'9', %r11b
+  ja is_digit_false
+  movq $1, %rax
+  ret
+
+is_digit_false:
+  movq $0, %rax
+  ret

@@ -46,10 +46,6 @@ keyword_function_declaration:
   .ascii "fn"
 .equ KEYWORD_FUNCTION_DECLARATION_LEN, . - keyword_function_declaration
 
-keyword_main:
-  .ascii "main"
-.equ KEYWORD_MAIN_LEN, . - keyword_main
-
 
 
 
@@ -60,7 +56,7 @@ keyword_main:
 .equ TOKEN_SEMICOLON, 3
 .equ TOKEN_INTEGER, 4
 .equ TOKEN_FUNCTION_DECLARATION, 5
-.equ TOKEN_MAIN, 6
+.equ TOKEN_IDENTIFIER, 6
 .equ TOKEN_OPEN_PAREN, 7
 .equ TOKEN_CLOSE_PAREN, 8
 .equ TOKEN_OPEN_CURLY, 9

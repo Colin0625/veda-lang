@@ -25,7 +25,7 @@
 #
 # Registers:
 #   %r12 = start of lexeme
-#   %r13 = length of string
+#   %r13 = length of lexeme
 #   %r14 = cursor
 #   %r15 = end of file
 .next_token:
@@ -99,6 +99,10 @@ end_next_token:
 #
 # Clobbers:
 #   None
+#
+# Registers:
+#   %r12 = start of lexeme
+#   %r13 = length of lexeme
 .lexeme_to_token:
   pushq %r12
   pushq %r13
@@ -118,7 +122,26 @@ check_is_keyword:
   movq %r12, %rdi
   movq %r13, %rsi
   call .compare_to_keywords
+  testb %dl, %dl
+  jz check_is_identifier
   movq $0, %rdx
+  jmp lexeme_to_token_end
+
+check_is_identifier:
+  movq %r12, %rdi
+  movq %r13, %rsi
+  call .is_identifier
+  testb %al, %al
+  movq $0, %rdx
+  movq $TOKEN_IDENTIFIER, %rax
+  jnz lexeme_to_token_end
+
+throw_invalid_syntax:
+  movq $invalid_syntax_msg, %rdi
+  movq $INVALID_SYNTAX_MSG_LENGTH, %rsi
+  call .print_str
+  call .print_newline
+  call .exit_error
 
 lexeme_to_token_end:
   popq %r14
@@ -190,6 +213,7 @@ check_single_character_lexeme_end:
 #
 # Output
 #   %rax = token value
+#   %rdx = T/F valid token
 #
 # Clobbers:
 #   None
@@ -213,6 +237,7 @@ check_single_character_lexeme_end:
   call .lexeme_is_keyword
   testb %al, %al
   movq $TOKEN_RETURN, %rax
+  movq $1, %rdx
   jnz compare_to_keywords_end
 
   # compare to if
@@ -223,6 +248,7 @@ check_single_character_lexeme_end:
   call .lexeme_is_keyword
   testb %al, %al
   movq $TOKEN_IF, %rax
+  movq $1, %rdx
   jnz compare_to_keywords_end
 
   # compare to fundef
@@ -233,25 +259,11 @@ check_single_character_lexeme_end:
   call .lexeme_is_keyword
   testb %al, %al
   movq $TOKEN_FUNCTION_DECLARATION, %rax
+  movq $1, %rdx
   jnz compare_to_keywords_end
 
-  # compare to main
-  movq %r12, %rdi
-  movq %r13, %rsi
-  movq $keyword_main, %rdx
-  movq $KEYWORD_MAIN_LEN, %rcx
-  call .lexeme_is_keyword
-  testb %al, %al
-  movq $TOKEN_MAIN, %rax
-  jnz compare_to_keywords_end
-
-
-throw_invalid_syntax:
-  movq $invalid_syntax_msg, %rdi
-  movq $INVALID_SYNTAX_MSG_LENGTH, %rsi
-  call .print_str
-  call .print_newline
-  call .exit_error
+  # no valid token
+  movq $0, %rdx
 
 compare_to_keywords_end:
   addq $8, %rsp

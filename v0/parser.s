@@ -65,6 +65,7 @@ parse_file_loop_end:
   jmp .syntax_error
 
 
+
   
 
 
@@ -78,6 +79,9 @@ parse_file_loop_end:
   subq $8, %rsp
 
   call .advance_token
+  cmpb $TOKEN_IDENTIFIER, current_token_type(%rip)
+  jne .syntax_error
+
   movq current_token_start(%rip), %rdi
   movq current_token_length(%rip), %rsi
   call .emit
@@ -112,7 +116,7 @@ parse_file_loop_end:
   movq $TOKEN_SEMICOLON, %rdi
   call .expect_token
 
-  call .emit_exit
+  call .emit_ret
 
   addq $8, %rsp
   ret

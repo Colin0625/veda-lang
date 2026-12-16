@@ -6,6 +6,7 @@
 .global .emit_integer
 .global .emit_exit
 .global .emit_function_header
+.global .emit_ret
 
 
 
@@ -35,6 +36,11 @@
 .emit_exit:
   leaq asm_exit(%rip), %rdi
   movq $ASM_EXIT_LEN, %rsi
+  jmp .emit
+
+.emit_ret:
+  leaq asm_ret(%rip), %rdi
+  movq $ASM_RET_LEN, %rsi
   jmp .emit
 
 
@@ -120,6 +126,10 @@ asm_exit:
   .ascii "  movq $60, %rax\n"
   .ascii "  syscall\n"
 .equ ASM_EXIT_LEN, . - asm_exit
+
+asm_ret:
+  .ascii "  ret\n"
+.equ ASM_RET_LEN, . - asm_ret
 
 asm_function_suffix:
   .ascii ":\n"
