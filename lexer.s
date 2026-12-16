@@ -10,18 +10,21 @@
 
 # .next_token
 # Input:
-#   %rdi = start of token
+#   %rdi = start of lexeme
 #   %rsi = end of file
 # 
 # Output:
 #   %rax = token
 #   %rdx = next token start
+#   %rcx = token value
+#   %r8 = lexeme address
+#   %r9 = lexeme length
 #
 # Clobbers:
-#   None
+#   Like all of them
 #
 # Registers:
-#   %r12 = start of token
+#   %r12 = start of lexeme
 #   %r13 = length of string
 #   %r14 = cursor
 #   %r15 = end of file
@@ -33,53 +36,46 @@
   subq $8, %rsp
 
   movq %rsi, %r15
-  
+
+handle_whitespace:
   call .remove_whitespace
   movq %rax, %r12
   movq %rax, %r14
   testb %dl, %dl
-  jz token_loop
+  jz check_single
   jmp reached_eof
 
-token_loop:
-  call .get_token_length
+check_single:
+  movq %r12, %rdi
+  call .check_single_character_lexeme
+  testb %al, %al
+  jz next_lexeme_length
+  movq %rdx, %rax
+  incq %r14
+  xorq %rcx, %rcx
+  jmp end_next_token
+
+next_lexeme_length:
+  movq %r12, %rdi
+  movq %r15, %rsi
+  call .get_lexeme_length
   movq %rax, %r13
   movq %rdx, %r14
 
-compare_to_tokens:
+next_lexeme_token:
   movq %r12, %rdi
   movq %r13, %rsi
-  call .print_str
-  call .print_newline
-
-compare_to_return_len:
-  cmpq $KEYWORD_RETURN_LEN, %r13
-  jne compare_to_if
-  movq %r12, %rdi
-  movq $keyword_return, %rsi
-  movq %r13, %rdx
-  call .compare_strs
-  testb %al, %al
-  jz compare_to_if
-  movq $TOKEN_RETURN, %rax
+  call .lexeme_to_token
+  movq %rdx, %rcx
   jmp end_next_token
-  
-
-compare_to_if:
-  jmp throw_invalid_syntax
-
-
-throw_invalid_syntax:
-  movq $invalid_syntax_msg, %rdi
-  movq $INVALID_SYNTAX_MSG_LENGTH, %rsi
-  call .print_str
-  call .print_newline
-  call .exit_error
 
 reached_eof:
   movq $TOKEN_EOF, %rax
+  xorq %rcx, %rcx
   
 end_next_token:
+  movq %r12, %r8
+  movq %r13, %r9
   movq %r14, %rdx
   addq $8, %rsp
   popq %r15
@@ -92,8 +88,233 @@ end_next_token:
 
 
 
+# .lexeme_to_token
+# Input:
+#   %rdi = start of lexeme
+#   %rsi = length of lexeme
+#
+# Output:
+#   %rax = token
+#   %rdx = token value
+#
+# Clobbers:
+#   None
+.lexeme_to_token:
+  pushq %r12
+  pushq %r13
+  pushq %r14
 
-# .get_token_length
+  movq %rdi, %r12
+  movq %rsi, %r13
+
+check_is_number:
+  call .is_number
+  testb %al, %al
+  jz check_is_keyword
+  movq $TOKEN_INTEGER, %rax
+  jmp lexeme_to_token_end
+
+check_is_keyword:
+  movq %r12, %rdi
+  movq %r13, %rsi
+  call .compare_to_keywords
+  movq $0, %rdx
+
+lexeme_to_token_end:
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
+
+
+# .check_single_character_lexeme
+# Input
+#   %rdi = pointer to character
+#
+# Output
+#   %rax = T/F output
+#   %rdx = token if true
+#
+# Clobbers:
+#   None
+.check_single_character_lexeme:
+  movb (%rdi), %r8b
+  movq $1, %rax
+
+  movq $TOKEN_SEMICOLON, %rdx
+  cmpb %r8b, delim_semicolon
+  je check_single_character_lexeme_end
+
+  movq $TOKEN_OPEN_PAREN, %rdx
+  cmpb %r8b, delim_open_paren
+  je check_single_character_lexeme_end
+
+  movq $TOKEN_CLOSE_PAREN, %rdx
+  cmpb %r8b, delim_close_paren
+  je check_single_character_lexeme_end
+
+  movq $TOKEN_OPEN_CURLY, %rdx
+  cmpb %r8b, delim_open_curly
+  je check_single_character_lexeme_end
+
+  movq $TOKEN_CLOSE_CURLY, %rdx
+  cmpb %r8b, delim_close_curly
+  je check_single_character_lexeme_end
+
+  movq $TOKEN_ADD_OP, %rdx
+  cmpb %r8b, add_op
+  je check_single_character_lexeme_end
+
+  movq $TOKEN_SUB_OP, %rdx
+  cmpb %r8b, sub_op
+  je check_single_character_lexeme_end
+
+  movq $TOKEN_MLT_OP, %rdx
+  cmpb %r8b, mlt_op
+  je check_single_character_lexeme_end
+
+  movq $TOKEN_DIV_OP, %rdx
+  cmpb %r8b, div_op
+  je check_single_character_lexeme_end
+  
+  movq $0, %rax
+
+check_single_character_lexeme_end:
+  ret
+
+
+# .compare_to_keywords
+# Input
+#   %rdi = start of lexeme
+#   %rsi = length of lexeme
+#
+# Output
+#   %rax = token value
+#
+# Clobbers:
+#   None
+# 
+# Registers:
+#   %r12 = start of lexeme
+#   %r13 = length of lexeme
+.compare_to_keywords:
+  pushq %r12
+  pushq %r13
+  subq $8, %rsp
+
+  movq %rdi, %r12
+  movq %rsi, %r13
+
+  # compare to return
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_return, %rdx
+  movq $KEYWORD_RETURN_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_RETURN, %rax
+  jnz compare_to_keywords_end
+
+  # compare to if
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_if, %rdx
+  movq $KEYWORD_IF_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_IF, %rax
+  jnz compare_to_keywords_end
+
+  # compare to fundef
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_function_declaration, %rdx
+  movq $KEYWORD_FUNCTION_DECLARATION_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_FUNCTION_DECLARATION, %rax
+  jnz compare_to_keywords_end
+
+  # compare to main
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_main, %rdx
+  movq $KEYWORD_MAIN_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_MAIN, %rax
+  jnz compare_to_keywords_end
+
+
+throw_invalid_syntax:
+  movq $invalid_syntax_msg, %rdi
+  movq $INVALID_SYNTAX_MSG_LENGTH, %rsi
+  call .print_str
+  call .print_newline
+  call .exit_error
+
+compare_to_keywords_end:
+  addq $8, %rsp
+  popq %r13
+  popq %r12
+  ret
+
+
+
+# .lexeme_is_keyword
+# Input
+#   %rdi = start of lexeme
+#   %rsi = length of lexeme
+#   %rdx = keyword address
+#   %rcx = length of keyword
+#
+# Output
+#   %rax = T/F output
+#
+# Clobbers:
+#   None
+#
+# Registers:
+#   %r12 = start of lexeme
+#   %r13 = length of lexeme
+#   %r14 = keyword address
+#   %r15 = length of keyword
+.lexeme_is_keyword:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  pushq %r15
+  subq $8, %rsp
+
+  movq %rdi, %r12
+  movq %rsi, %r13
+  movq %rdx, %r14
+  movq %rcx, %r15
+
+  cmpq %r15, %r13
+  jne lexeme_is_keyword_false
+  movq %r12, %rdi
+  movq %r14, %rsi
+  movq %r13, %rdx
+  call .compare_strs
+  testb %al, %al
+  jz lexeme_is_keyword_false
+  movq $1, %rax
+  jmp lexeme_is_keyword_end
+
+lexeme_is_keyword_false:
+  movq $0, %rax
+
+lexeme_is_keyword_end:
+  addq $8, %rsp
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
+
+
+# .get_lexeme_length
 # Input:
 #   %rdi = start of token
 #   %rsi = end of file
@@ -103,13 +324,13 @@ end_next_token:
 #   %rdx = next cursor location
 #
 # Clobbers:
-#   None
+#   %rdi, %rsi, %rax, %rdx
 #
 # Registers:
-#   %r12 = cursor
-#   %r13 = start of token
+#   %r12 = start of lexeme
+#   %r13 = cursor
 #   %r14 = end of file
-.get_token_length:
+.get_lexeme_length:
   pushq %r12
   pushq %r13
   pushq %r14
@@ -118,19 +339,19 @@ end_next_token:
   movq %rdi, %r13
   movq %rsi, %r14
 
-get_token_length_loop:
+get_lexeme_length_loop:
   cmpq %r14, %r13
-  jae get_token_length_end
+  jae get_lexeme_length_end
 
   movq %r13, %rdi
   call .is_delim
   testb %al, %al
-  jnz get_token_length_end
+  jnz get_lexeme_length_end
 
   incq %r13
-  jmp get_token_length_loop
+  jmp get_lexeme_length_loop
 
-get_token_length_end:
+get_lexeme_length_end:
   movq %r13, %rax
   subq %r12, %rax
   movq %r13, %rdx
@@ -157,24 +378,38 @@ get_token_length_end:
 # Clobbers:
 #   %rdi, %rsi, %rax, %rdx
 .remove_whitespace:
+  pushq %r12
+  pushq %r13
+  subq $8, %rsp
+
+  movq %rdi, %r12
+  movq %rsi, %r13
 remove_whitespace_loop:
-  cmpq %rsi, %rdi
+  cmpq %r13, %r12
   jae remove_whitespace_eof
 
+  movq %r12, %rdi
   call .is_whitespace
   testb %al, %al
   jz remove_whitespace_end
 
-  incq %rdi
+  incq %r12
   jmp remove_whitespace_loop
 
 remove_whitespace_end:
   movq $0, %rdx
-  movq %rdi, %rax
+  movq %r12, %rax
+  addq $8, %rsp
+  popq %r13
+  popq %r12
   ret
 
 remove_whitespace_eof:
+  movq %r12, %rax
   movq $1, %rdx
+  addq $8, %rsp
+  popq %r13
+  popq %r12
   ret
 
 
@@ -184,53 +419,3 @@ remove_whitespace_eof:
 
 
 
-# .is_delim
-# Input:
-#   %rdi = pointer to character
-#
-# Output:
-#   %rax = T/F output
-#
-# Clobbers:
-#   None
-.is_delim:
-  movb (%rdi), %r8b
-  cmpb %r8b, char_space
-  je end_is_delim_true
-  cmpb %r8b, char_semicolon
-  je end_is_delim_true
-
-  movq $0, %rax
-  ret
-
-end_is_delim_true:
-  movq $1, %rax
-  ret
-  
-
-# .is_whitespace
-# Input:
-#   %rdi = pointer to character
-#
-# Output:
-#   %rax = T/F output
-#
-# Clobbers:
-#   None
-.is_whitespace:
-  movb (%rdi), %r8b
-  cmpb %r8b, char_space
-  je end_is_whitespace_true
-  movq $0, %rax
-  ret
-end_is_whitespace_true:
-  movq $1, %rax
-  ret
-
-
-
-.section .rodata
-char_space:
-  .ascii " "
-char_semicolon:
-  .ascii ";"

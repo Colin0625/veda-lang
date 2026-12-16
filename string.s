@@ -6,7 +6,11 @@
 .global .print_newline
 .global .str_len
 .global .compare_strs
-
+.global .is_delim
+.global .is_whitespace
+.global .is_number
+.global .int_to_str
+.global .is_operator
 
 
 
@@ -102,21 +106,210 @@ end_compare_str_loop_true:
 
 
 
+# .is_delim
+# Input:
+#   %rdi = pointer to character
+#
+# Output:
+#   %rax = T/F output
+#
+# Clobbers:
+#   None
+.is_delim:
+  pushq %r12
+  movq %rdi, %r12
+  call .is_whitespace
+  testb %al, %al
+  jnz end_is_delim_true
+
+  movb (%r12), %r8b
+  cmpb %r8b, delim_semicolon
+  je end_is_delim_true
+  cmpb %r8b, delim_open_paren
+  je end_is_delim_true
+  cmpb %r8b, delim_close_paren
+  je end_is_delim_true
+  cmpb %r8b, delim_open_curly
+  je end_is_delim_true
+  cmpb %r8b, delim_close_curly
+  je end_is_delim_true
+
+  popq %r12
+  movq $0, %rax
+  ret
+end_is_delim_true:
+  popq %r12
+  movq $1, %rax
+  ret
+  
+
+# .is_whitespace
+# Input:
+#   %rdi = pointer to character
+#
+# Output:
+#   %rax = T/F output
+#
+# Clobbers:
+#   None
+.is_whitespace:
+  movb (%rdi), %r8b
+  cmpb %r8b, delim_space
+  je end_is_whitespace_true
+  cmpb %r8b, delim_newline
+  je end_is_whitespace_true
+  cmpb %r8b, delim_tab
+  je end_is_whitespace_true
+
+  movq $0, %rax
+  ret
+end_is_whitespace_true:
+  movq $1, %rax
+  ret
+
+
+
+# .is_number
+# Input:
+#   %rdi = pointer to first character
+#   %rsi = length of string
+#
+# Output:
+#   %rax = T/F output
+#   %rdx = number in 64 bit integer form
+#
+# Clobbers:
+#   None
+# 
+# Registers:
+#   %r8 = pointer to first char
+#   %r9 = length of string
+#   %r10 = cursor to add to %r8
+#   %r11 = temporary storage of current char
+.is_number:
+  movq %rdi, %r8
+  movq %rsi, %r9
+  xorq %r10, %r10
+  movq $0, %rdx
+  movq $1, %rax
+
+  testq %r9, %r9
+  jz is_number_false
+is_number_loop:
+  cmpq %r9, %r10
+  jae is_number_end
+
+  movzbq (%r8, %r10, 1), %r11
+  cmpb $'0', %r11b
+  jb is_number_false
+  cmpb $'9', %r11b
+  ja is_number_false
+  subq $'0', %r11
+  imulq $10, %rdx
+  jo is_number_false
+  addq %r11, %rdx
+  jo is_number_false
+  incq %r10
+  jmp is_number_loop
+
+is_number_false:
+  movq $0, %rax
+  movq $0, %rdx
+
+is_number_end:
+  ret
+
+
+
+# .is_operator
+# Input:
+#   %rdi = pointer to character
+#
+# Output:
+#   %rax = T/F output
+#
+# Clobbers:
+#   None
+.is_operator:
+  movq %rdi, %r8
+  cmpq $TOKEN_ADD_OP, %r8 
+  je end_is_operator_true
+  cmpq $TOKEN_SUB_OP, %r8
+  je end_is_operator_true
+  cmpq $TOKEN_MLT_OP, %r8
+  je end_is_operator_true
+  cmpq $TOKEN_DIV_OP, %r8
+  je end_is_operator_true
+
+  movq $0, %rax
+  ret
+end_is_operator_true:
+  movq $1, %rax
+  ret
+
+
+# .int_to_str
+# Input:
+#   %rdi = signed 64-bit integer
+#   %rsi = output buffer address (at least 21 bytes)
+#
+# Output:
+#   %rax = pointer to resulting string
+#   %rdx = length of resulting string
+#
+# Registers:
+#   %r8  = cursor
+#   %r9  = divisor (10)
+#   %r10 = length
+#   %r11 = negative flag
+.int_to_str:
+  movq %rdi, %rax
+  leaq 20(%rsi), %r8
+  movq $10, %r9
+  xorq %r10, %r10
+  xorq %r11, %r11
+
+  movb $0, (%r8)
+
+  # Handle negative integers
+  testq %rax, %rax
+  jns int_to_str_loop
+
+  movq $1, %r11
+  negq %rax
+
+int_to_str_loop:
+  xorq %rdx, %rdx
+  divq %r9
+
+  # Convert remainder to ASCII
+  addb $'0', %dl
+
+  decq %r8
+  movb %dl, (%r8)
+  incq %r10
+
+  # Continue until quotient is zero
+  testq %rax, %rax
+  jnz int_to_str_loop
+
+  # Add negative sign if necessary
+  testq %r11, %r11
+  jz int_to_str_end
+
+  decq %r8
+  movb $'-', (%r8)
+  incq %r10
+
+int_to_str_end:
+  movq %r8, %rax
+  movq %r10, %rdx
+  ret
 
 
 
 
 
-
-
-
-
-
-
-
-.section .rodata
-newline:
-  .ascii "\n"
 
 
 

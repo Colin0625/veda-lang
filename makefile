@@ -17,9 +17,15 @@ bin/main.o: main.s
 bin/lexer.o: lexer.s
 	as -g lexer.s -o bin/lexer.o
 
+bin/parser.o: parser.s
+	as -g parser.s -o bin/parser.o
 
-build: bin/error.o bin/io.o bin/string.o bin/main.o bin/lexer.o
-	ld bin/main.o bin/error.o bin/io.o bin/string.o bin/lexer.o -o aurora
+bin/codegen.o: codegen.s
+	as -g codegen.s -o bin/codegen.o
+
+
+build: bin/error.o bin/io.o bin/string.o bin/main.o bin/lexer.o bin/parser.o bin/codegen.o
+	ld bin/main.o bin/error.o bin/io.o bin/string.o bin/lexer.o bin/parser.o bin/codegen.o -o aurora
 
 clean:
 	rm bin/*.o

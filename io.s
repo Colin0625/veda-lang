@@ -7,6 +7,7 @@
 .global .open_file
 .global .read_file
 .global .close_file
+.global .open_new_file
 
 
 
@@ -48,6 +49,23 @@
   jl .exit_error
   ret
 
+
+# .open_new_file
+# Input:
+#   %rdi = pointer to file name
+# Output:
+#   %rax = file descriptor of file
+#
+# Clobbers:
+#   %rsi
+.open_new_file:
+  movq $2, %rax                   # syscall number for sys_open
+  movq $0101, %rsi                # 2nd arg: flags (O_WRONLY | O_CREAT in octal: 01 | 0100 = 0101)
+  movq $0644, %rdx                # 3rd arg: file permissions (-rw-r--r--)
+  syscall
+  cmpq $0, %rax
+  jl .exit_error
+  ret 
 
 # .read_file
 # Input:

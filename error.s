@@ -5,6 +5,7 @@
 .global .exit_error
 .global .exit
 .global .exit_with_code
+.global .syntax_error
 
 .exit_error:
   movq $SYS_EXIT, %rax
@@ -21,3 +22,10 @@
 .exit_with_code:
   movq $SYS_EXIT, %rax
   syscall
+
+.syntax_error:
+  movq $invalid_syntax_msg, %rdi
+  movq $INVALID_SYNTAX_MSG_LENGTH, %rsi
+  call .print_str
+  call .print_newline
+  call .exit_error

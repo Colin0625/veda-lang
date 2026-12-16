@@ -1,1 +1,2 @@
-return 40
+fn main() {
+  return 60 + 5 * 5;
