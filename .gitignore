@@ -1,3 +1,6 @@
-/bin/*
-/bin
-/aurora
+v0/bin/*
+v0/bin
+v0/aurora
+v0/a
+v0/a.o
+v0/a.s
