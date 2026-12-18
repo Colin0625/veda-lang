@@ -71,18 +71,15 @@ parse_file_loop_end:
 # .parse_primary
 # Input:
 #   None
-#
-# Output:
-#   %rax = value of operation
 .parse_primary:
-  pushq %r12
+  subq $8, %rsp
 
 check_primary_is_integer:
   cmpq $TOKEN_INTEGER, current_token_type(%rip)
   jne check_primary_is_open_paren
-  movq current_token_value(%rip), %r12
+  movq current_token_value(%rip), %rdi
+  call .emit_integer
   call .advance_token
-  movq %r12, %rax
   jmp parse_primary_end
 
 check_primary_is_open_paren:
@@ -90,19 +87,16 @@ check_primary_is_open_paren:
   jne parse_primary_error
   call .advance_token
   call .parse_expression
-  movq %rax, %r12
 
   movq $TOKEN_CLOSE_PAREN, %rdi
   call .expect_token
-  movq %r12, %rax
   jmp parse_primary_end
-  
 
 parse_primary_error:
   call .syntax_error
 
 parse_primary_end:
-  popq %r12
+  addq $8, %rsp
   ret
 
 
@@ -118,16 +112,11 @@ parse_primary_end:
 #   %rax = value of term
 #
 # Registers:
-#   %r12 = left side of term
-#   %r13 = right side
 #   %r14 = temporary operator storage
 .parse_term:
-  pushq %r12
-  pushq %r13
   pushq %r14
 
   call .parse_primary
-  movq %rax, %r12
 
 parse_term_loop:
   cmpq $TOKEN_MLT_OP, current_token_type(%rip)
@@ -138,23 +127,17 @@ parse_term_loop:
   
 parse_term_process:
   movq current_token_type(%rip), %r14
+  call .emit_push
   call .advance_token
   call .parse_primary
-  movq %rax, %r13
-  
-  movq %r12, %rdi
-  movq %r13, %rsi
-  movq %r14, %rdx
-  call .perform_op
-  movq %rax, %r12
+  call .emit_pop
+  movq %r14, %rdi
+  call .emit_operator
   jmp parse_term_loop
 
 
 parse_term_end:
-  movq %r12, %rax
   popq %r14
-  popq %r13
-  popq %r12
   ret
 
 
@@ -197,17 +180,11 @@ parse_term_end:
 #   
 .parse_return_statement:
   subq $8, %rsp
-
   call .advance_token
   call .parse_expression
-  movq %rax, %rdi
-  call .emit_integer
-
   movq $TOKEN_SEMICOLON, %rdi
   call .expect_token
-
   call .emit_ret
-
   addq $8, %rsp
   ret
 
@@ -220,12 +197,9 @@ parse_term_end:
 # Output:
 #   %rax = end value of expression
 .parse_expression:
-  pushq %r12
-  pushq %r13
   pushq %r14
 
   call .parse_term
-  movq %rax, %r12
 
 parse_expression_loop:
   cmpq $TOKEN_ADD_OP, current_token_type(%rip)
@@ -236,23 +210,16 @@ parse_expression_loop:
   
 parse_expression_process:
   movq current_token_type(%rip), %r14
+  call .emit_push
   call .advance_token
   call .parse_term
-  movq %rax, %r13
-  
-  movq %r12, %rdi
-  movq %r13, %rsi
-  movq %r14, %rdx
-  call .perform_op
-  movq %rax, %r12
+  call .emit_pop
+  movq %r14, %rdi
+  call .emit_operator
   jmp parse_expression_loop
 
-
 parse_expression_end:
-  movq %r12, %rax
   popq %r14
-  popq %r13
-  popq %r12
   ret
 
 

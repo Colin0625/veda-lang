@@ -7,6 +7,13 @@
 .global .emit_exit
 .global .emit_function_header
 .global .emit_ret
+.global .emit_push
+.global .emit_pop
+.global .emit_add
+.global .emit_sub
+.global .emit_mlt
+.global .emit_div
+.global .emit_operator
 
 
 
@@ -87,14 +94,95 @@
 # Output:
 #   None:
 .emit_function_header:
-  subq $8, %rsp
-
   leaq asm_function_suffix(%rip), %rdi
   movq $ASM_FUNCTION_SUFFIX_LEN, %rsi
-  call .emit
+  jmp .emit
 
-  addq $8, %rsp
-  ret
+
+
+
+# .emit_push
+# Input:
+#   None
+.emit_push:
+  leaq asm_push(%rip), %rdi
+  movq $ASM_PUSH_LEN, %rsi
+  jmp .emit
+
+
+# .emit_pop
+# Input:
+#   None
+.emit_pop:
+  leaq asm_pop(%rip), %rdi
+  movq $ASM_POP_LEN, %rsi
+  jmp .emit
+
+
+# .emit_add
+# Input:
+#   None
+.emit_add:
+  leaq asm_add(%rip), %rdi
+  movq $ASM_ADD_LEN, %rsi
+  jmp .emit
+
+
+# .emit_sub
+# Input:
+#   None
+.emit_sub:
+  leaq asm_sub(%rip), %rdi
+  movq $ASM_SUB_LEN, %rsi
+  jmp .emit
+
+
+# .emit_mlt
+# Input:
+#   None
+.emit_mlt:
+  leaq asm_mlt(%rip), %rdi
+  movq $ASM_MLT_LEN, %rsi
+  jmp .emit
+
+
+
+# .emit_div
+# Input:
+#   None
+.emit_div:
+  leaq asm_div(%rip), %rdi
+  movq $ASM_DIV_LEN, %rsi
+  jmp .emit
+
+
+
+# .emit_operator
+# Input:
+#   %rdi = Operator in token form
+.emit_operator:
+  cmpq $TOKEN_ADD_OP, %rdi
+  je .emit_add
+  cmpq $TOKEN_SUB_OP, %rdi
+  je .emit_sub
+  cmpq $TOKEN_MLT_OP, %rdi
+  je .emit_mlt
+  cmpq $TOKEN_DIV_OP, %rdi
+  je .emit_div
+
+  call .syntax_error
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -134,6 +222,42 @@ asm_ret:
 asm_function_suffix:
   .ascii ":\n"
 .equ ASM_FUNCTION_SUFFIX_LEN, . - asm_function_suffix
+
+asm_push:
+  .ascii "  pushq %rax\n"
+.equ ASM_PUSH_LEN, . - asm_push
+
+asm_pop:
+  .ascii "  popq %rcx\n"
+.equ ASM_POP_LEN, . - asm_pop
+
+asm_add:
+  .ascii "  addq %rcx, %rax\n"
+.equ ASM_ADD_LEN, . - asm_add
+
+asm_sub:
+  .ascii "  subq %rax, %rcx\n"
+  .ascii "  movq %rcx, %rax\n"
+.equ ASM_SUB_LEN, . - asm_sub
+
+asm_mlt:
+  .ascii "  imulq %rcx, %rax\n"
+.equ ASM_MLT_LEN, . - asm_mlt
+
+asm_div:
+  .ascii "  movq %rax, %rdi\n"
+  .ascii "  movq %rcx, %rax\n"
+  .ascii "  cqto\n"
+  .ascii "  idivq %rdi\n"
+.equ ASM_DIV_LEN, . - asm_div
+
+
+
+
+
+
+
+
 
 .section .data
 integer_buffer:
