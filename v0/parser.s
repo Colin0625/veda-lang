@@ -66,7 +66,97 @@ parse_file_loop_end:
 
 
 
+
+
+# .parse_primary
+# Input:
+#   None
+#
+# Output:
+#   %rax = value of operation
+.parse_primary:
+  pushq %r12
+
+check_primary_is_integer:
+  cmpq $TOKEN_INTEGER, current_token_type(%rip)
+  jne check_primary_is_open_paren
+  movq current_token_value(%rip), %r12
+  call .advance_token
+  movq %r12, %rax
+  jmp parse_primary_end
+
+check_primary_is_open_paren:
+  cmpq $TOKEN_OPEN_PAREN, current_token_type(%rip)
+  jne parse_primary_error
+  call .advance_token
+  call .parse_expression
+  movq %rax, %r12
+
+  movq $TOKEN_CLOSE_PAREN, %rdi
+  call .expect_token
+  movq %r12, %rax
+  jmp parse_primary_end
   
+
+parse_primary_error:
+  call .syntax_error
+
+parse_primary_end:
+  popq %r12
+  ret
+
+
+
+
+
+
+# .parse_term
+# Input:
+#   None
+#
+# Output:
+#   %rax = value of term
+#
+# Registers:
+#   %r12 = left side of term
+#   %r13 = right side
+#   %r14 = temporary operator storage
+.parse_term:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+
+  call .parse_primary
+  movq %rax, %r12
+
+parse_term_loop:
+  cmpq $TOKEN_MLT_OP, current_token_type(%rip)
+  je parse_term_process
+  cmpq $TOKEN_DIV_OP, current_token_type(%rip)
+  je parse_term_process
+  jmp parse_term_end
+  
+parse_term_process:
+  movq current_token_type(%rip), %r14
+  call .advance_token
+  call .parse_primary
+  movq %rax, %r13
+  
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq %r14, %rdx
+  call .perform_op
+  movq %rax, %r12
+  jmp parse_term_loop
+
+
+parse_term_end:
+  movq %r12, %rax
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
+
 
 
 
@@ -132,36 +222,38 @@ parse_file_loop_end:
 .parse_expression:
   pushq %r12
   pushq %r13
-  subq $8, %rsp 
+  pushq %r14
 
-  cmpq $TOKEN_INTEGER, current_token_type(%rip)
-  jne parse_expression_error
+  call .parse_term
+  movq %rax, %r12
 
-  movq current_token_value(%rip), %r12
+parse_expression_loop:
+  cmpq $TOKEN_ADD_OP, current_token_type(%rip)
+  je parse_expression_process
+  cmpq $TOKEN_SUB_OP, current_token_type(%rip)
+  je parse_expression_process
+  jmp parse_expression_end
   
+parse_expression_process:
+  movq current_token_type(%rip), %r14
   call .advance_token
-
-  movq current_token_type(%rip), %r13
-  movq current_token_type(%rip), %rdi
-  call .is_operator
-  testb %al, %al
-  movq %r12, %rax
-  jz parse_expression_end
-  call .advance_token
-  call .parse_expression
+  call .parse_term
+  movq %rax, %r13
+  
   movq %r12, %rdi
-  movq %rax, %rsi
-  movq %r13, %rdx
+  movq %r13, %rsi
+  movq %r14, %rdx
   call .perform_op
+  movq %rax, %r12
+  jmp parse_expression_loop
+
 
 parse_expression_end:
-  addq $8, %rsp
+  movq %r12, %rax
+  popq %r14
   popq %r13
   popq %r12
   ret
-
-parse_expression_error:
-  call .syntax_error
 
 
 
