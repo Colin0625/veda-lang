@@ -60,7 +60,7 @@
 #   %rsi
 .open_new_file:
   movq $2, %rax                   # syscall number for sys_open
-  movq $0101, %rsi                # 2nd arg: flags (O_WRONLY | O_CREAT in octal: 01 | 0100 = 0101)
+  movq $01101, %rsi               # 2nd arg: flags (O_WRONLY | O_CREAT in octal: 01 | 0100 = 0101)
   movq $0644, %rdx                # 3rd arg: file permissions (-rw-r--r--)
   syscall
   cmpq $0, %rax

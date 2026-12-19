@@ -46,6 +46,13 @@ keyword_function_declaration:
   .ascii "fn"
 .equ KEYWORD_FUNCTION_DECLARATION_LEN, . - keyword_function_declaration
 
+keyword_let:
+  .ascii "let"
+.equ KEYWORD_LET_LEN, . - keyword_let
+
+comparator_equal:
+  .ascii "=="
+.equ COMPARATOR_EQUAL, . - comparator_equal
 
 
 
@@ -65,6 +72,8 @@ keyword_function_declaration:
 .equ TOKEN_SUB_OP, 12
 .equ TOKEN_MLT_OP, 13
 .equ TOKEN_DIV_OP, 14
+.equ TOKEN_LET, 15
+.equ TOKEN_ASSIGN, 16
 
 
 
@@ -95,6 +104,8 @@ mlt_op:
   .ascii "*"
 div_op:
   .ascii "/"
+assign:
+  .ascii "="
 
 
 # strings

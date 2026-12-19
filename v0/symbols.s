@@ -1,0 +1,168 @@
+.include "constants.s"
+
+.section .text
+
+.global .symbol_lookup
+.global .symbol_add
+.global .symbol_count
+.global .symbol_truncate
+
+
+
+# .symbol_lookup
+# Input:
+#   %rdi = symbol starting address
+#   %rsi = length of symbol
+#
+# Output:
+#   %rax = %rbp stack offset
+#   %rdx = T/F exists in table
+#
+# Registers:
+#   %r12 = size of table
+#   %r13 = current entry index in table
+#   %r14 = current byte location in table
+#   %r15 = temporary symbol size storage
+#   %r8 = length of symbol
+.symbol_lookup:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  pushq %r15
+  
+  movq %rsi, %r8
+  xorq %rax, %rax
+  xorq %rdx, %rdx
+
+  movq symbol_table_size(%rip), %r12
+  testq %r12, %r12
+  jz symbol_lookup_end
+
+  xorq %r13, %r13
+  jmp symbol_lookup_loop
+
+symbol_lookup_inc:
+  incq %r13
+symbol_lookup_loop:
+  xorq %rax, %rax
+  xorq %rdx, %rdx
+  cmpq %r13, %r12
+  jbe symbol_lookup_end
+
+  movq %r13, %r14
+  imulq $SYMBOL_TABLE_ENTRY_SIZE, %r14
+  addq $symbol_table, %r14
+  movq 8(%r14), %r15
+  cmpq %r15, %r8
+  jne symbol_lookup_inc
+
+  pushq %r8
+  movq (%r14), %rsi
+  movq %r15, %rdx
+  call .compare_strs
+  popq %r8
+  testq %rax, %rax
+  jz symbol_lookup_inc
+
+  movq 16(%r14), %rax
+  movq $1, %rdx
+
+
+symbol_lookup_end:
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
+
+
+
+
+
+# .symbol_add
+# Input:
+#   %rdi = location of symbol in buffer
+#   %rsi = length of symbol
+#
+# Output:
+#   None
+#
+# Registers:
+#   %r12 = current size of table
+#   %r13 = byte location to insert
+#   %r14 = %rbx byte offset storage
+.symbol_add:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+
+  movq symbol_table_size(%rip), %r12
+  cmpq $SYMBOL_TABLE_MAX_ENTRIES, %r12
+  jb symbol_add_check_dup
+  call .syntax_error
+
+symbol_add_check_dup:
+  pushq %rdi
+  pushq %rsi
+  call .symbol_lookup
+  testq %rdx, %rdx
+  jnz .syntax_error
+  popq %rsi
+  popq %rdi
+
+  movq %r12, %r13
+  imulq $SYMBOL_TABLE_ENTRY_SIZE, %r13
+  addq $symbol_table, %r13
+  movq %rdi, (%r13)
+  movq %rsi, 8(%r13)
+  movq %r12, %r14
+  imulq $8, %r14
+  addq $8, %r14
+  movq %r14, 16(%r13)
+  incq symbol_table_size(%rip)
+
+symbol_add_end:
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
+
+
+
+
+# .symbol_count:
+.symbol_count:
+  movq symbol_table_size(%rip), %rax
+  ret
+
+
+
+# .symbol_truncate:
+# Input:
+#   %rdi = size to restore to
+.symbol_truncate:
+  movq %rdi, symbol_table_size(%rip)
+  ret
+
+
+
+
+
+
+
+
+
+.section .bss
+
+.balign 8
+.equ SYMBOL_TABLE_MAX_ENTRIES, 128
+.equ SYMBOL_TABLE_ENTRY_SIZE, 24
+
+symbol_table_size:
+  .skip 8
+
+symbol_table:
+  .skip SYMBOL_TABLE_ENTRY_SIZE*SYMBOL_TABLE_MAX_ENTRIES
+
+
+

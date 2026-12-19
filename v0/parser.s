@@ -40,7 +40,7 @@ parse_file_loop:
   cmpq $TOKEN_EOF, current_token_type(%rip)
   je parse_file_loop_end
 
-  call .parse_statement
+  call .parse_function_declaration
   jmp parse_file_loop
 
 parse_file_loop_end:
@@ -59,10 +59,159 @@ parse_file_loop_end:
   cmpq $TOKEN_RETURN, current_token_type(%rip)
   je .parse_return_statement
 
-  cmpq $TOKEN_FUNCTION_DECLARATION, current_token_type(%rip)
-  je .parse_function_declaration
+  cmpq $TOKEN_OPEN_CURLY, current_token_type(%rip)
+  je .parse_block
+
+  cmpq $TOKEN_LET, current_token_type(%rip)
+  je .declare_variable
+
+  cmpq $TOKEN_IDENTIFIER, current_token_type(%rip)
+  je .handle_identifier
 
   jmp .syntax_error
+
+
+
+
+
+
+
+
+# .handle_identifier
+# Input:
+#   None
+.handle_identifier:
+  jmp .assign_variable
+
+
+
+# .assign_variable
+# Input:
+#   None
+#
+# Registers:
+#   %r12 = %rbp stack offset
+.assign_variable:
+  pushq %r12
+
+  movq current_token_start(%rip), %rdi
+  movq current_token_length(%rip), %rsi
+  call .symbol_lookup
+  testq %rdx, %rdx
+  jz .syntax_error
+  movq %rax, %r12
+
+  call .advance_token
+
+  movq $TOKEN_ASSIGN, %rdi
+  call .expect_token
+
+  call .parse_expression
+  movq %r12, %rdi
+  call .emit_store_variable
+
+  movq $TOKEN_SEMICOLON, %rdi
+  call .expect_token
+
+  popq %r12
+  ret
+
+
+# .load_variable
+.load_variable:
+  subq $8, %rsp
+  
+  movq current_token_start(%rip), %rdi
+  movq current_token_length(%rip), %rsi
+  call .symbol_lookup
+  testq %rdx, %rdx
+  jz .syntax_error
+  movq %rax, %rdi
+  call .emit_load_variable
+  
+  addq $8, %rsp
+  ret
+
+
+
+
+# .declare_variable
+# Input:
+#   None
+.declare_variable:
+  pushq %r12
+  pushq %r13
+  subq $8, %rsp
+
+  call .advance_token
+  movq current_token_start(%rip), %r12
+  movq current_token_length(%rip), %r13
+  movq $TOKEN_IDENTIFIER, %rdi
+  call .expect_token
+  movq $TOKEN_ASSIGN, %rdi
+  call .expect_token
+
+  call .parse_expression
+  call .emit_push
+
+  movq $TOKEN_SEMICOLON, %rdi
+  call .expect_token
+
+  movq %r12, %rdi
+  movq %r13, %rsi
+  call .symbol_add
+
+  addq $8, %rsp
+  popq %r13
+  popq %r12
+  ret
+
+
+
+
+
+
+
+# .parse_block
+# Input:
+#   None
+.parse_block:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  movq $TOKEN_OPEN_CURLY, %rdi
+  call .expect_token
+
+  call .symbol_count
+  movq %rax, %r12
+
+parse_block_loop:
+  cmpq $TOKEN_CLOSE_CURLY, current_token_type(%rip)
+  je parse_block_cleanup
+  call .parse_statement
+  jmp parse_block_loop
+
+parse_block_cleanup:
+  call .advance_token
+  call .symbol_count
+  movq %rax, %r13
+  movq %r12, %r14
+  subq %r14, %r13
+  imulq $8, %r13
+  testq %r13, %r13
+  jz parse_block_end
+  movq %r13, %rdi
+  call .emit_add_rsp
+
+
+  movq %r12, %rdi
+  call .symbol_truncate
+
+parse_block_end:
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
 
 
 
@@ -84,12 +233,18 @@ check_primary_is_integer:
 
 check_primary_is_open_paren:
   cmpq $TOKEN_OPEN_PAREN, current_token_type(%rip)
-  jne parse_primary_error
+  jne check_primary_is_identifier
   call .advance_token
   call .parse_expression
-
   movq $TOKEN_CLOSE_PAREN, %rdi
   call .expect_token
+  jmp parse_primary_end
+
+check_primary_is_identifier:
+  cmpq $TOKEN_IDENTIFIER, current_token_type(%rip)
+  jne parse_primary_error
+  call .load_variable
+  call .advance_token
   jmp parse_primary_end
 
 parse_primary_error:
@@ -151,13 +306,14 @@ parse_term_end:
 .parse_function_declaration:
   subq $8, %rsp
 
-  call .advance_token
+  movq $TOKEN_FUNCTION_DECLARATION, %rdi
+  call .expect_token
+  
   cmpb $TOKEN_IDENTIFIER, current_token_type(%rip)
   jne .syntax_error
 
   movq current_token_start(%rip), %rdi
   movq current_token_length(%rip), %rsi
-  call .emit
   call .emit_function_header
 
   call .advance_token
@@ -168,14 +324,16 @@ parse_term_end:
   movq $TOKEN_CLOSE_PAREN, %rdi
   call .expect_token
 
-  movq $TOKEN_OPEN_CURLY, %rdi
-  call .expect_token
+  call .parse_block
 
+  movq $0, %rdi
+  call .emit_integer
+  call .emit_function_epilogue
   addq $8, %rsp
   ret
 
 
-# .parse_return_token
+# .parse_return_statement
 # Input:
 #   
 .parse_return_statement:
@@ -184,7 +342,7 @@ parse_term_end:
   call .parse_expression
   movq $TOKEN_SEMICOLON, %rdi
   call .expect_token
-  call .emit_ret
+  call .emit_function_epilogue
   addq $8, %rsp
   ret
 
@@ -192,7 +350,8 @@ parse_term_end:
 
 
 # .parse_expression
-#   Input: None
+# Handles adding and subtracting
+# Input: None
 #
 # Output:
 #   %rax = end value of expression

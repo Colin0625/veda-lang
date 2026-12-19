@@ -199,6 +199,10 @@ lexeme_to_token_end:
   movq $TOKEN_DIV_OP, %rdx
   cmpb %r8b, div_op
   je check_single_character_lexeme_end
+
+  movq $TOKEN_ASSIGN, %rdx
+  cmpb %r8b, assign
+  je check_single_character_lexeme_end
   
   movq $0, %rax
 
@@ -259,6 +263,17 @@ check_single_character_lexeme_end:
   call .lexeme_is_keyword
   testb %al, %al
   movq $TOKEN_FUNCTION_DECLARATION, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
+  # compared to let
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_let, %rdx
+  movq $KEYWORD_LET_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_LET, %rax
   movq $1, %rdx
   jnz compare_to_keywords_end
 

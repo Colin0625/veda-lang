@@ -79,7 +79,7 @@ end_str_len_loop:
 #   %rdx = length to compare
 #
 # Output:
-#   %al = T/F output
+#   %rax = T/F output
 #
 # Clobbers:
 #   %rax, %rdi, %rsi, %rdx, %r8
@@ -140,6 +140,8 @@ end_compare_str_loop_true:
   cmpb %r8b, mlt_op
   je end_is_delim_true
   cmpb %r8b, div_op
+  je end_is_delim_true
+  cmpb %r8b, assign
   je end_is_delim_true
 
   popq %r12

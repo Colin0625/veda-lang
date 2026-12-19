@@ -1,2 +1,8 @@
 fn main() {
-  return (2 + 3) * 5;
+  let x = 5;
+  let y = 6;
+  let z = 4;
+  z = 6;
+  let w = x + z;
+  return w * y;
+}

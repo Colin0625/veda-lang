@@ -6,6 +6,7 @@
 .global .emit_integer
 .global .emit_exit
 .global .emit_function_header
+.global .emit_function_epilogue
 .global .emit_ret
 .global .emit_push
 .global .emit_pop
@@ -14,7 +15,10 @@
 .global .emit_mlt
 .global .emit_div
 .global .emit_operator
-
+.global .emit_variable_declaration
+.global .emit_add_rsp
+.global .emit_load_variable
+.global .emit_store_variable
 
 
 # .emit
@@ -86,6 +90,23 @@
   ret
 
 
+
+# .emit_variable_declaration
+# Input:
+#   %rdi = value of right side
+.emit_variable_declaration:
+  call .emit_integer
+  jmp .emit_push
+
+
+
+
+
+
+
+
+
+
 # .emit_function_header
 # Input:
 #   %rdi = function name address
@@ -94,10 +115,22 @@
 # Output:
 #   None:
 .emit_function_header:
-  leaq asm_function_suffix(%rip), %rdi
-  movq $ASM_FUNCTION_SUFFIX_LEN, %rsi
+  subq $8, %rsp
+  call .emit
+  leaq asm_function_prologue(%rip), %rdi
+  movq $ASM_FUNCTION_PROLOGUE_LEN, %rsi
+  addq $8, %rsp
   jmp .emit
 
+
+
+# .emit_function_epilogue
+# Input:
+#   None
+.emit_function_epilogue:
+  leaq asm_function_epilogue(%rip), %rdi
+  movq $ASM_FUNCTION_EPILOGUE_LEN, %rsi
+  jmp .emit
 
 
 
@@ -175,10 +208,89 @@
 
 
 
+# .emit_add_rsp
+# Input:
+#   %rdi = offset of rsp
+.emit_add_rsp:
+  pushq %r12
+  movq %rdi, %r12
+  movq $asm_add_rsp_prologue, %rdi
+  movq $ASM_ADD_RSP_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_add_rsp_epilogue, %rdi
+  movq $ASM_ADD_RSP_EPILOGUE_LEN, %rsi
+  call .emit
+  popq %r12
+  ret
 
 
+# .emit_load_variable
+# Input:
+#   %rdi = %rbp stack offset
+.emit_load_variable:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_load_variable_prologue, %rdi
+  movq $ASM_LOAD_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_load_variable_epilogue, %rdi
+  movq $ASM_LOAD_VARIABLE_EPILOGUE_LEN, %rsi
+  call .emit
+
+  popq %r12
+  ret
 
 
+# .emit_store_variable
+# Input:
+#   %rdi = %rbp stack offset
+.emit_store_variable:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_store_variable_prologue, %rdi
+  movq $ASM_STORE_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_store_variable_epilogue, %rdi
+  movq $ASM_STORE_VARIABLE_EPILOGUE_LEN, %rsi
+  call .emit
+
+  popq %r12
+  ret
 
 
 
@@ -219,9 +331,16 @@ asm_ret:
   .ascii "  ret\n"
 .equ ASM_RET_LEN, . - asm_ret
 
-asm_function_suffix:
+asm_function_prologue:
   .ascii ":\n"
-.equ ASM_FUNCTION_SUFFIX_LEN, . - asm_function_suffix
+  .ascii "  pushq %rbp\n"
+  .ascii "  movq %rsp, %rbp\n"
+.equ ASM_FUNCTION_PROLOGUE_LEN, . - asm_function_prologue
+
+asm_function_epilogue:
+  .ascii "  leave\n"
+  .ascii "  ret\n"
+.equ ASM_FUNCTION_EPILOGUE_LEN, . - asm_function_epilogue
 
 asm_push:
   .ascii "  pushq %rax\n"
@@ -251,9 +370,29 @@ asm_div:
   .ascii "  idivq %rdi\n"
 .equ ASM_DIV_LEN, . - asm_div
 
+asm_add_rsp_prologue:
+  .ascii "  addq $"
+.equ ASM_ADD_RSP_PROLOGUE_LEN, . - asm_add_rsp_prologue
 
+asm_add_rsp_epilogue:
+  .ascii ", %rsp\n"
+.equ ASM_ADD_RSP_EPILOGUE_LEN, . - asm_add_rsp_epilogue
 
+asm_load_variable_prologue:
+  .ascii "  movq -"
+.equ ASM_LOAD_VARIABLE_PROLOGUE_LEN, . - asm_load_variable_prologue
 
+asm_load_variable_epilogue:
+  .ascii "(%rbp), %rax\n"
+.equ ASM_LOAD_VARIABLE_EPILOGUE_LEN, . - asm_load_variable_epilogue
+
+asm_store_variable_prologue:
+  .ascii "  movq %rax, -"
+.equ ASM_STORE_VARIABLE_PROLOGUE_LEN, . - asm_store_variable_prologue
+
+asm_store_variable_epilogue:
+  .ascii "(%rbp)\n"
+.equ ASM_STORE_VARIABLE_EPILOGUE_LEN, . - asm_store_variable_epilogue
 
 
 
