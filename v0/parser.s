@@ -68,9 +68,55 @@ parse_file_loop_end:
   cmpq $TOKEN_IDENTIFIER, current_token_type(%rip)
   je .handle_identifier
 
+  cmpq $TOKEN_IF, current_token_type(%rip)
+  je .parse_if_statement
+
   jmp .syntax_error
 
 
+
+
+
+# .parse_if_statement
+# Registers:
+#   %r12 = if statement count
+.parse_if_statement:
+  pushq %r12
+
+  movq $TOKEN_IF, %rdi
+  call .expect_token
+
+  movq if_statement_count(%rip), %r12
+  incq if_statement_count(%rip)
+
+  movq $TOKEN_OPEN_PAREN, %rdi
+  call .expect_token
+
+  call .parse_expression
+  
+  movq $TOKEN_CLOSE_PAREN, %rdi
+  call .expect_token
+
+  movq %r12, %rdi
+  call .emit_if_jump
+  call .parse_block
+  movq %r12, %rdi
+  call .emit_if_end_jump
+  movq %r12, %rdi
+  call .emit_else_tag
+
+  cmpq $TOKEN_ELSE, current_token_type(%rip)
+  jne parse_if_statement_emit_end_tag
+  call .advance_token
+  call .parse_block
+
+
+parse_if_statement_emit_end_tag:
+  movq %r12, %rdi
+  call .emit_end_tag
+
+  popq %r12
+  ret
 
 
 
@@ -533,6 +579,9 @@ token_buffer:
 
 
 .balign 8
+if_statement_count:
+  .skip 8
+
 current_token_type:
   .skip 8
 

@@ -42,6 +42,14 @@ keyword_if:
   .ascii "if"
 .equ KEYWORD_IF_LEN, . - keyword_if
 
+keyword_else:
+  .ascii "else"
+.equ KEYWORD_ELSE_LEN, . - keyword_else
+
+keyword_while:
+  .ascii "while"
+.equ KEYWORD_WHILE_LEN, . - keyword_while
+
 keyword_function_declaration:
   .ascii "fn"
 .equ KEYWORD_FUNCTION_DECLARATION_LEN, . - keyword_function_declaration
@@ -100,6 +108,8 @@ comparator_greater:
 .equ TOKEN_LESS, 21
 .equ TOKEN_GREATER, 22
 .equ TOKEN_NOT, 23
+.equ TOKEN_ELSE, 24
+.equ TOKEN_WHILE, 25
 
 
 

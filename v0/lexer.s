@@ -323,6 +323,28 @@ check_small_lexeme_end:
   movq $1, %rdx
   jnz compare_to_keywords_end
 
+  # compare to else
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_else, %rdx
+  movq $KEYWORD_ELSE_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_ELSE, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
+  # compare to while
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_while, %rdx
+  movq $KEYWORD_WHILE_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_WHILE, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
   # compare to fundef
   movq %r12, %rdi
   movq %r13, %rsi

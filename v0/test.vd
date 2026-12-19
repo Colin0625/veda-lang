@@ -1,8 +1,10 @@
 fn main() {
-  let x = 5;
-  let y = 6;
-  let z = 4;
-  z = 6;
-  let w = x + z;
-  return w * y;
+  let x = 4;
+  let y = 5;
+  if (x > y) {
+    x = 2;
+  } else {
+    x = 3;
+  }
+  return x;
 }

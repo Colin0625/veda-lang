@@ -20,6 +20,10 @@
 .global .emit_load_variable
 .global .emit_store_variable
 .global .emit_comparator
+.global .emit_if_jump
+.global .emit_if_end_jump
+.global .emit_else_tag
+.global .emit_end_tag
 
 
 # .emit
@@ -363,6 +367,132 @@ emit_comparator_end:
 
 
 
+# .emit_if_jump
+# Input:
+#   %rdi = if statement count
+.emit_if_jump:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_if_jump_prologue, %rdi
+  movq $ASM_IF_JUMP_PROLOGUE_LEN, %rsi
+  call .emit
+
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+
+  popq %r12
+  ret
+  
+
+# .emit_if_end_jump
+# Input:
+#   %rdi = if statement count
+.emit_if_end_jump:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_if_end_jump_prologue, %rdi
+  movq $ASM_IF_END_JUMP_PROLOGUE_LEN, %rsi
+  call .emit
+
+  
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+
+  popq %r12
+  ret
+
+
+# .emit_else_tag
+# Input:
+#   %rdi = if statement count
+.emit_else_tag:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_else_tag_prologue, %rdi
+  movq $ASM_ELSE_TAG_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_tag_epilogue, %rdi
+  movq $ASM_TAG_EPILOGUE_LEN, %rsi
+  call .emit
+
+  popq %r12
+  ret
+
+
+# .emit_end_tag
+# Input:
+#   %rdi = if statement count
+.emit_end_tag:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_end_tag_prologue, %rdi
+  movq $ASM_END_TAG_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_tag_epilogue, %rdi
+  movq $ASM_TAG_EPILOGUE_LEN, %rsi
+  call .emit
+
+  popq %r12
+  ret
+
+
+
+
+
+
+
+
+
+
 .section .rodata
 asm_header:
   .ascii ".section .text\n"
@@ -490,6 +620,26 @@ asm_setge:
   .ascii "setge"
 .equ ASM_SETGE_LEN, . - asm_setge
 
+asm_if_jump_prologue:
+  .ascii "  testq %rax, %rax\n"
+  .ascii "  jz .else_branch_"
+.equ ASM_IF_JUMP_PROLOGUE_LEN, . - asm_if_jump_prologue
+
+asm_if_end_jump_prologue:
+  .ascii "  jmp .end_branch_"
+.equ ASM_IF_END_JUMP_PROLOGUE_LEN, . - asm_if_end_jump_prologue
+
+asm_else_tag_prologue:
+  .ascii ".else_branch_"
+.equ ASM_ELSE_TAG_PROLOGUE_LEN, . - asm_else_tag_prologue
+
+asm_tag_epilogue:
+  .ascii ":\n"
+.equ ASM_TAG_EPILOGUE_LEN, . - asm_tag_epilogue
+
+asm_end_tag_prologue:
+  .ascii ".end_branch_"
+.equ ASM_END_TAG_PROLOGUE_LEN, . - asm_end_tag_prologue
 
 
 
