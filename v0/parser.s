@@ -349,25 +349,77 @@ parse_term_end:
 
 
 
+
 # .parse_expression
-# Handles adding and subtracting
-# Input: None
+# Handles comparison operators
+# Input:
+#   None
+.parse_expression:
+  pushq %r14
+
+  call .parse_additive
+
+  movq current_token_type(%rip), %rdi
+  call .is_comparator
+  testb %al, %al
+  jz parse_expression_end
+  movq current_token_type(%rip), %r14
+  call .emit_push
+  call .advance_token
+  call .parse_additive
+  call .emit_pop
+  movq %r14, %rdi
+  call .emit_comparator
+
+parse_expression_end:
+  popq %r14
+  ret
+
+
+
+# .is_comparator
+# Input:
+#   %rdi = token to check
 #
 # Output:
-#   %rax = end value of expression
-.parse_expression:
+#   %rax = T/F output
+.is_comparator:
+  movq $1, %rax
+  cmpq $TOKEN_EQUAL, %rdi
+  je is_comparator_end
+  cmpq $TOKEN_NOT_EQUAL, %rdi
+  je is_comparator_end
+  cmpq $TOKEN_LESS_EQUAL, %rdi
+  je is_comparator_end
+  cmpq $TOKEN_GREATER_EQUAL, %rdi
+  je is_comparator_end
+  cmpq $TOKEN_LESS, %rdi
+  je is_comparator_end
+  cmpq $TOKEN_GREATER, %rdi
+  je is_comparator_end
+  movq $0, %rax
+
+is_comparator_end:
+  ret
+
+
+
+# .parse_additive
+# Handles adding and subtracting
+# Input: None
+.parse_additive:
   pushq %r14
 
   call .parse_term
 
-parse_expression_loop:
+parse_additive_loop:
   cmpq $TOKEN_ADD_OP, current_token_type(%rip)
-  je parse_expression_process
+  je parse_additive_process
   cmpq $TOKEN_SUB_OP, current_token_type(%rip)
-  je parse_expression_process
-  jmp parse_expression_end
+  je parse_additive_process
+  jmp parse_additive_end
   
-parse_expression_process:
+parse_additive_process:
   movq current_token_type(%rip), %r14
   call .emit_push
   call .advance_token
@@ -375,9 +427,9 @@ parse_expression_process:
   call .emit_pop
   movq %r14, %rdi
   call .emit_operator
-  jmp parse_expression_loop
+  jmp parse_additive_loop
 
-parse_expression_end:
+parse_additive_end:
   popq %r14
   ret
 

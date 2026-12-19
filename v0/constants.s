@@ -52,8 +52,27 @@ keyword_let:
 
 comparator_equal:
   .ascii "=="
-.equ COMPARATOR_EQUAL, . - comparator_equal
+.equ COMPARATOR_EQUAL_LEN, . - comparator_equal
 
+comparator_not_equal:
+  .ascii "!="
+.equ COMPARATOR_NOT_EQUAL_LEN, . - comparator_not_equal
+
+comparator_less_equal:
+  .ascii "<="
+.equ COMPARATOR_LESS_EQUAL_LEN, . - comparator_less_equal
+
+comparator_greater_equal:
+  .ascii ">="
+.equ COMPARATOR_GREATER_EQUAL_LEN, . - comparator_greater_equal
+
+comparator_less:
+  .ascii "<"
+.equ COMPARATOR_LESS_LEN, . - comparator_less
+
+comparator_greater:
+  .ascii ">"
+.equ COMPARATOR_GREATER_LEN, . - comparator_greater
 
 
 # tokens
@@ -74,6 +93,13 @@ comparator_equal:
 .equ TOKEN_DIV_OP, 14
 .equ TOKEN_LET, 15
 .equ TOKEN_ASSIGN, 16
+.equ TOKEN_EQUAL, 17
+.equ TOKEN_NOT_EQUAL, 18
+.equ TOKEN_LESS_EQUAL, 19
+.equ TOKEN_GREATER_EQUAL, 20
+.equ TOKEN_LESS, 21
+.equ TOKEN_GREATER, 22
+.equ TOKEN_NOT, 23
 
 
 
@@ -106,6 +132,12 @@ div_op:
   .ascii "/"
 assign:
   .ascii "="
+less_than:
+  .ascii "<"
+greater_than:
+  .ascii ">"
+not_operator:
+  .ascii "!"
 
 
 # strings

@@ -143,6 +143,12 @@ end_compare_str_loop_true:
   je end_is_delim_true
   cmpb %r8b, assign
   je end_is_delim_true
+  cmpb %r8b, less_than
+  je end_is_delim_true
+  cmpb %r8b, greater_than
+  je end_is_delim_true
+  cmpb %r8b, not_operator
+  je end_is_delim_true
 
   popq %r12
   movq $0, %rax

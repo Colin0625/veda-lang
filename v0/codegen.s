@@ -19,6 +19,7 @@
 .global .emit_add_rsp
 .global .emit_load_variable
 .global .emit_store_variable
+.global .emit_comparator
 
 
 # .emit
@@ -294,10 +295,71 @@
 
 
 
+# .emit_comparator
+# Input:
+#   %rdi = comparator to emit in token form
+.emit_comparator:
+  pushq %r12
+  movq %rdi, %r12
 
+  movq $asm_comparator_prologue, %rdi
+  movq $ASM_COMPARATOR_PROLOGUE_LEN, %rsi
+  call .emit
 
+emit_comparator_check_equal:
+  cmpq $TOKEN_EQUAL, %r12
+  jne emit_comparator_check_not_equal
+  movq $asm_sete, %rdi
+  movq $ASM_SETE_LEN, %rsi
+  call .emit
+  jmp emit_comparator_end
 
+emit_comparator_check_not_equal:
+  cmpq $TOKEN_NOT_EQUAL, %r12
+  jne emit_comparator_check_less_equal
+  movq $asm_setne, %rdi
+  movq $ASM_SETNE_LEN, %rsi
+  call .emit
+  jmp emit_comparator_end
 
+emit_comparator_check_less_equal:
+  cmpq $TOKEN_LESS_EQUAL, %r12
+  jne emit_comparator_check_greater_equal
+  movq $asm_setle, %rdi
+  movq $ASM_SETLE_LEN, %rsi
+  call .emit
+  jmp emit_comparator_end
+
+emit_comparator_check_greater_equal:
+  cmpq $TOKEN_GREATER_EQUAL, %r12
+  jne emit_comparator_check_less
+  movq $asm_setge, %rdi
+  movq $ASM_SETGE_LEN, %rsi
+  call .emit
+  jmp emit_comparator_end
+
+emit_comparator_check_less:
+  cmpq $TOKEN_LESS, %r12
+  jne emit_comparator_check_greater
+  movq $asm_setl, %rdi
+  movq $ASM_SETL_LEN, %rsi
+  call .emit
+  jmp emit_comparator_end
+
+emit_comparator_check_greater:
+  cmpq $TOKEN_GREATER, %r12
+  jne .syntax_error
+  movq $asm_setg, %rdi
+  movq $ASM_SETG_LEN, %rsi
+  call .emit
+  jmp emit_comparator_end
+  
+emit_comparator_end:
+  movq $asm_comparator_epilogue, %rdi
+  movq $ASM_COMPARATOR_EPILOGUE_LEN, %rsi
+  call .emit
+  popq %r12
+  ret
 
 
 
@@ -393,6 +455,40 @@ asm_store_variable_prologue:
 asm_store_variable_epilogue:
   .ascii "(%rbp)\n"
 .equ ASM_STORE_VARIABLE_EPILOGUE_LEN, . - asm_store_variable_epilogue
+
+asm_comparator_prologue:
+  .ascii "  cmpq %rax, %rcx\n"
+  .ascii "  "
+.equ ASM_COMPARATOR_PROLOGUE_LEN, . - asm_comparator_prologue
+
+asm_comparator_epilogue:
+  .ascii " %al\n"
+  .ascii "  movzbq %al, %rax\n"
+.equ ASM_COMPARATOR_EPILOGUE_LEN, . - asm_comparator_epilogue
+
+asm_sete:
+  .ascii "sete"
+.equ ASM_SETE_LEN, . - asm_sete
+
+asm_setne:
+  .ascii "setne"
+.equ ASM_SETNE_LEN, . - asm_setne
+
+asm_setl:
+  .ascii "setl"
+.equ ASM_SETL_LEN, . - asm_setl
+
+asm_setg:
+  .ascii "setg"
+.equ ASM_SETG_LEN, . - asm_setg
+
+asm_setle:
+  .ascii "setle"
+.equ ASM_SETLE_LEN, . - asm_setle
+
+asm_setge:
+  .ascii "setge"
+.equ ASM_SETGE_LEN, . - asm_setge
 
 
 

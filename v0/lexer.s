@@ -47,11 +47,11 @@ handle_whitespace:
 
 check_single:
   movq %r12, %rdi
-  call .check_single_character_lexeme
+  call .check_small_lexeme
   testb %al, %al
   jz next_lexeme_length
   movq %rdx, %rax
-  incq %r14
+  addq %rcx, %r14
   xorq %rcx, %rcx
   jmp end_next_token
 
@@ -150,63 +150,131 @@ lexeme_to_token_end:
   ret
 
 
-# .check_single_character_lexeme
+# .check_small_lexeme
 # Input
 #   %rdi = pointer to character
 #
 # Output
 #   %rax = T/F output
 #   %rdx = token if true
+#   %rcx = size of string consumed
 #
 # Clobbers:
 #   None
-.check_single_character_lexeme:
-  movb (%rdi), %r8b
+.check_small_lexeme:
+  pushq %r12
+  movq %rdi, %r12
+  
+  movq %r12, %rdi
+  movq $comparator_equal, %rsi
+  movq $COMPARATOR_EQUAL_LEN, %rdx
+  call .compare_strs
+  testb %al, %al
   movq $1, %rax
+  movq $TOKEN_EQUAL, %rdx
+  movq $COMPARATOR_EQUAL_LEN, %rcx
+  jnz check_small_lexeme_end
+
+  movq %r12, %rdi
+  movq $comparator_not_equal, %rsi
+  movq $COMPARATOR_NOT_EQUAL_LEN, %rdx
+  call .compare_strs
+  testb %al, %al
+  movq $1, %rax
+  movq $TOKEN_NOT_EQUAL, %rdx
+  movq $COMPARATOR_NOT_EQUAL_LEN, %rcx
+  jnz check_small_lexeme_end
+
+  movq %r12, %rdi
+  movq $comparator_less_equal, %rsi
+  movq $COMPARATOR_LESS_EQUAL_LEN, %rdx
+  call .compare_strs
+  testb %al, %al
+  movq $1, %rax
+  movq $TOKEN_LESS_EQUAL, %rdx
+  movq $COMPARATOR_LESS_EQUAL_LEN, %rcx
+  jnz check_small_lexeme_end
+
+  movq %r12, %rdi
+  movq $comparator_greater_equal, %rsi
+  movq $COMPARATOR_GREATER_EQUAL_LEN, %rdx
+  call .compare_strs
+  testb %al, %al
+  movq $1, %rax
+  movq $TOKEN_GREATER_EQUAL, %rdx
+  movq $COMPARATOR_GREATER_EQUAL_LEN, %rcx
+  jnz check_small_lexeme_end
+
+  movq %r12, %rdi
+  movq $comparator_less, %rsi
+  movq $COMPARATOR_LESS_LEN, %rdx
+  call .compare_strs
+  testb %al, %al
+  movq $1, %rax
+  movq $TOKEN_LESS, %rdx
+  movq $COMPARATOR_LESS_LEN, %rcx
+  jnz check_small_lexeme_end
+
+  movq %r12, %rdi
+  movq $comparator_greater, %rsi
+  movq $COMPARATOR_GREATER_LEN, %rdx
+  call .compare_strs
+  testb %al, %al
+  movq $1, %rax
+  movq $TOKEN_GREATER, %rdx
+  movq $COMPARATOR_GREATER_LEN, %rcx
+  jnz check_small_lexeme_end
+
+
+
+  movb (%r12), %r8b
+  movq $1, %rax
+  movq $1, %rcx
 
   movq $TOKEN_SEMICOLON, %rdx
   cmpb %r8b, delim_semicolon
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_OPEN_PAREN, %rdx
   cmpb %r8b, delim_open_paren
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_CLOSE_PAREN, %rdx
   cmpb %r8b, delim_close_paren
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_OPEN_CURLY, %rdx
   cmpb %r8b, delim_open_curly
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_CLOSE_CURLY, %rdx
   cmpb %r8b, delim_close_curly
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_ADD_OP, %rdx
   cmpb %r8b, add_op
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_SUB_OP, %rdx
   cmpb %r8b, sub_op
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_MLT_OP, %rdx
   cmpb %r8b, mlt_op
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_DIV_OP, %rdx
   cmpb %r8b, div_op
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
 
   movq $TOKEN_ASSIGN, %rdx
   cmpb %r8b, assign
-  je check_single_character_lexeme_end
+  je check_small_lexeme_end
   
   movq $0, %rax
 
-check_single_character_lexeme_end:
+check_small_lexeme_end:
+  popq %r12
   ret
 
 
@@ -438,11 +506,6 @@ remove_whitespace_eof:
   popq %r13
   popq %r12
   ret
-
-
-
-
-
 
 
 
