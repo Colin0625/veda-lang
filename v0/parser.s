@@ -75,6 +75,12 @@ parse_file_loop_end:
   cmpq $TOKEN_WHILE, current_token_type(%rip)
   je .parse_while_loop
 
+  cmpq $TOKEN_STORE_8, current_token_type(%rip)
+  je .parse_store8
+
+  cmpq $TOKEN_STORE_64, current_token_type(%rip)
+  je .parse_store64
+
   jmp .syntax_error
 
 
@@ -392,18 +398,34 @@ check_primary_is_integer:
 
 check_primary_is_open_paren:
   cmpq $TOKEN_OPEN_PAREN, current_token_type(%rip)
-  jne check_primary_is_identifier
+  jne check_primary_is_addr
   call .advance_token
   call .parse_expression
   movq $TOKEN_CLOSE_PAREN, %rdi
   call .expect_token
   jmp parse_primary_end
 
+check_primary_is_addr:
+  cmpq $TOKEN_ADDR, current_token_type(%rip)
+  jne check_primary_is_load8
+  call .parse_addr
+  jmp parse_primary_end
+
+check_primary_is_load8:
+  cmpq $TOKEN_LOAD_8, current_token_type(%rip)
+  jne check_primary_is_load64
+  call .parse_load8
+  jmp parse_primary_end
+
+check_primary_is_load64:
+  cmpq $TOKEN_LOAD_64, current_token_type(%rip)
+  jne check_primary_is_identifier
+  call .parse_load64
+  jmp parse_primary_end
+
 check_primary_is_identifier:
   cmpq $TOKEN_IDENTIFIER, current_token_type(%rip)
   jne .syntax_error
-
-
   call .token_lookahead
   cmpq $TOKEN_OPEN_PAREN, %rax
   jne parse_primary_variable
@@ -421,7 +443,98 @@ parse_primary_end:
 
 
 
+# .parse_load8
+.parse_load8:
+  subq $8, %rsp
+  movq $TOKEN_LOAD_8, %rdi
+  call .expect_token
+  movq $TOKEN_OPEN_PAREN, %rdi
+  call .expect_token
+  call .parse_expression
+  call .emit_load8
+  movq $TOKEN_CLOSE_PAREN, %rdi
+  call .expect_token
+  addq $8, %rsp
+  ret
 
+# .parse_store8
+.parse_store8:
+  subq $8, %rsp
+  movq $TOKEN_STORE_8, %rdi
+  call .expect_token
+  movq $TOKEN_OPEN_PAREN, %rdi
+  call .expect_token
+  call .parse_expression
+  call .emit_push
+  movq $TOKEN_COMMA, %rdi
+  call .expect_token
+  call .parse_expression
+  call .emit_store8
+  movq $TOKEN_CLOSE_PAREN, %rdi
+  call .expect_token
+  movq $TOKEN_SEMICOLON, %rdi
+  call .expect_token
+  addq $8, %rsp
+  ret
+
+# .parse_load64
+.parse_load64:
+  subq $8, %rsp
+  movq $TOKEN_LOAD_64, %rdi
+  call .expect_token
+  movq $TOKEN_OPEN_PAREN, %rdi
+  call .expect_token
+  call .parse_expression
+  call .emit_load64
+  movq $TOKEN_CLOSE_PAREN, %rdi
+  call .expect_token
+  addq $8, %rsp
+  ret
+
+# .parse_store64
+.parse_store64:
+  subq $8, %rsp
+  movq $TOKEN_STORE_64, %rdi
+  call .expect_token
+  movq $TOKEN_OPEN_PAREN, %rdi
+  call .expect_token
+  call .parse_expression
+  call .emit_push
+  movq $TOKEN_COMMA, %rdi
+  call .expect_token
+  call .parse_expression
+  call .emit_store64
+  movq $TOKEN_CLOSE_PAREN, %rdi
+  call .expect_token
+  movq $TOKEN_SEMICOLON, %rdi
+  call .expect_token
+  addq $8, %rsp
+  ret
+
+
+# .parse_addr
+.parse_addr:
+  subq $8, %rsp
+  movq $TOKEN_ADDR, %rdi
+  call .expect_token
+  movq $TOKEN_OPEN_PAREN, %rdi
+  call .expect_token
+  cmpq $TOKEN_IDENTIFIER, current_token_type(%rip)
+  jne .syntax_error
+
+  movq current_token_start(%rip), %rdi
+  movq current_token_length(%rip), %rsi
+  call .symbol_lookup
+  testq %rdx, %rdx
+  jz .syntax_error
+  movq %rax, %rdi
+  call .emit_load_variable_address
+
+  call .advance_token
+  movq $TOKEN_CLOSE_PAREN, %rdi
+  call .expect_token
+  addq $8, %rsp
+  ret
 
 
 # .parse_term

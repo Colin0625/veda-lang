@@ -371,6 +371,61 @@ check_small_lexeme_end:
   movq $1, %rdx
   jnz compare_to_keywords_end
 
+  # compared to addr
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_addr, %rdx
+  movq $KEYWORD_ADDR_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_ADDR, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
+  # compared to load64
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_load_64, %rdx
+  movq $KEYWORD_LOAD_64_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_LOAD_64, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
+  # compared to store64
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_store_64, %rdx
+  movq $KEYWORD_STORE_64_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_STORE_64, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
+  # compared to load8
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_load_8, %rdx
+  movq $KEYWORD_LOAD_8_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_LOAD_8, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
+  # compared to store8
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_store_8, %rdx
+  movq $KEYWORD_STORE_8_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_STORE_8, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
   # no valid token
   movq $0, %rdx
 

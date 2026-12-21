@@ -58,6 +58,26 @@ keyword_let:
   .ascii "let"
 .equ KEYWORD_LET_LEN, . - keyword_let
 
+keyword_addr:
+  .ascii "addr"
+.equ KEYWORD_ADDR_LEN, . - keyword_addr
+
+keyword_load_64:
+  .ascii "load64"
+.equ KEYWORD_LOAD_64_LEN, . - keyword_load_64
+
+keyword_store_64:
+  .ascii "store64"
+.equ KEYWORD_STORE_64_LEN, . - keyword_store_64
+
+keyword_load_8:
+  .ascii "load8"
+.equ KEYWORD_LOAD_8_LEN, . - keyword_load_8
+
+keyword_store_8:
+  .ascii "store8"
+.equ KEYWORD_STORE_8_LEN, . - keyword_store_8
+
 comparator_equal:
   .ascii "=="
 .equ COMPARATOR_EQUAL_LEN, . - comparator_equal
@@ -111,6 +131,11 @@ comparator_greater:
 .equ TOKEN_ELSE, 24
 .equ TOKEN_WHILE, 25
 .equ TOKEN_COMMA, 26
+.equ TOKEN_ADDR, 27
+.equ TOKEN_LOAD_64, 28
+.equ TOKEN_STORE_64, 29
+.equ TOKEN_LOAD_8, 30
+.equ TOKEN_STORE_8, 31
 
 
 

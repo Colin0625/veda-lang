@@ -18,6 +18,7 @@
 .global .emit_variable_declaration
 .global .emit_add_rsp
 .global .emit_load_variable
+.global .emit_load_variable_address
 .global .emit_store_variable
 .global .emit_comparator
 .global .emit_if_jump
@@ -29,6 +30,10 @@
 .global .emit_while_loop_start_jump
 .global .emit_while_loop_end_tag
 .global .emit_function_call
+.global .emit_load8
+.global .emit_store8
+.global .emit_load64
+.global .emit_store64
 
 
 # .emit
@@ -254,6 +259,34 @@
 
   movq $asm_load_variable_prologue, %rdi
   movq $ASM_LOAD_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_load_variable_epilogue, %rdi
+  movq $ASM_LOAD_VARIABLE_EPILOGUE_LEN, %rsi
+  call .emit
+
+  popq %r12
+  ret
+
+# .emit_load_variable
+# Input:
+#   %rdi = %rbp stack offset
+.emit_load_variable_address:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_load_variable_address_prologue, %rdi
+  movq $ASM_LOAD_VARIABLE_ADDRESS_PROLOGUE_LEN, %rsi
   call .emit
 
   # Convert integer to string
@@ -639,10 +672,42 @@ emit_comparator_end:
   ret
 
 
+# .emit_load8
+.emit_load8:
+  subq $8, %rsp
+  movq $asm_load8, %rdi
+  movq $ASM_LOAD8_LEN, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
+
+# .emit_store8
+.emit_store8:
+  subq $8, %rsp
+  movq $asm_store8, %rdi
+  movq $ASM_STORE8_LEN, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
 
 
+# .emit_load64
+.emit_load64:
+  subq $8, %rsp
+  movq $asm_load64, %rdi
+  movq $ASM_LOAD64_LEN, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
 
-
+# .emit_store64
+.emit_store64:
+  subq $8, %rsp
+  movq $asm_store64, %rdi
+  movq $ASM_STORE64_LEN, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
 
 
 
@@ -724,6 +789,10 @@ asm_add_rsp_prologue:
 asm_add_rsp_epilogue:
   .ascii ", %rsp\n"
 .equ ASM_ADD_RSP_EPILOGUE_LEN, . - asm_add_rsp_epilogue
+
+asm_load_variable_address_prologue:
+  .ascii "  leaq "
+.equ ASM_LOAD_VARIABLE_ADDRESS_PROLOGUE_LEN, . - asm_load_variable_address_prologue
 
 asm_load_variable_prologue:
   .ascii "  movq "
@@ -820,6 +889,24 @@ asm_while_loop_end_tag_prologue:
 asm_function_call_prologue:
   .ascii "  call "
 .equ ASM_FUNCTION_CALL_PROLOGUE_LEN, . - asm_function_call_prologue
+
+asm_load8:
+  .ascii "  movzbq (%rax), %rax\n"
+.equ ASM_LOAD8_LEN, . - asm_load8
+
+asm_store8:
+  .ascii "  popq %rcx\n"
+  .ascii "  movb %al, (%rcx)\n"
+.equ ASM_STORE8_LEN, . - asm_store8
+
+asm_load64:
+  .ascii "  movq (%rax), %rax\n"
+.equ ASM_LOAD64_LEN, . - asm_load64
+
+asm_store64:
+  .ascii "  popq %rcx\n"
+  .ascii "  movq %rax, (%rcx)\n"
+.equ ASM_STORE64_LEN, . - asm_store64
 
 
 .section .data
