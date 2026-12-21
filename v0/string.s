@@ -149,6 +149,9 @@ end_compare_str_loop_true:
   je end_is_delim_true
   cmpb %r8b, not_operator
   je end_is_delim_true
+  cmpb %r8b, delim_comma
+  je end_is_delim_true
+
 
   popq %r12
   movq $0, %rax

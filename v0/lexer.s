@@ -270,6 +270,10 @@ lexeme_to_token_end:
   movq $TOKEN_ASSIGN, %rdx
   cmpb %r8b, assign
   je check_small_lexeme_end
+
+  movq $TOKEN_COMMA, %rdx
+  cmpb %r8b, delim_comma
+  je check_small_lexeme_end
   
   movq $0, %rax
 

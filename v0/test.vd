@@ -1,10 +1,19 @@
-fn main() {
-  let x = 4;
-  let y = 5;
-  if (x > y) {
-    x = 2;
-  } else {
-    x = 3;
+
+fn factorial(n) {
+  if (n <= 1) {
+    return 1;
   }
-  return x;
+
+  return n * factorial(n - 1);
+}
+
+fn add(a, b) {
+  return a + b;
+}
+
+fn main() {
+  let x = factorial(5);
+  let y = add(10, 20);
+
+  return add(x, y);
 }

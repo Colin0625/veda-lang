@@ -110,6 +110,7 @@ comparator_greater:
 .equ TOKEN_NOT, 23
 .equ TOKEN_ELSE, 24
 .equ TOKEN_WHILE, 25
+.equ TOKEN_COMMA, 26
 
 
 
@@ -122,6 +123,8 @@ delim_newline:
   .ascii "\n"
 delim_tab:
   .ascii "  "
+delim_comma:
+  .ascii ","
 newline:
   .ascii "\n"
 delim_open_paren:

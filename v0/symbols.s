@@ -3,9 +3,11 @@
 .section .text
 
 .global .symbol_lookup
-.global .symbol_add
+.global .symbol_add_variable
 .global .symbol_count
 .global .symbol_truncate
+.global .symbol_initialize_argument
+.global .symbol_finalize_arguments
 
 
 
@@ -79,7 +81,7 @@ symbol_lookup_end:
 
 
 
-# .symbol_add
+# .symbol_add_variable
 # Input:
 #   %rdi = location of symbol in buffer
 #   %rsi = length of symbol
@@ -91,17 +93,17 @@ symbol_lookup_end:
 #   %r12 = current size of table
 #   %r13 = byte location to insert
 #   %r14 = %rbx byte offset storage
-.symbol_add:
+.symbol_add_variable:
   pushq %r12
   pushq %r13
   pushq %r14
 
   movq symbol_table_size(%rip), %r12
   cmpq $SYMBOL_TABLE_MAX_ENTRIES, %r12
-  jb symbol_add_check_dup
-  call .syntax_error
+  jb symbol_add_variable_check_dup
+  jmp .syntax_error
 
-symbol_add_check_dup:
+symbol_add_variable_check_dup:
   pushq %rdi
   pushq %rsi
   call .symbol_lookup
@@ -115,19 +117,127 @@ symbol_add_check_dup:
   addq $symbol_table, %r13
   movq %rdi, (%r13)
   movq %rsi, 8(%r13)
-  movq %r12, %r14
-  imulq $8, %r14
-  addq $8, %r14
-  movq %r14, 16(%r13)
-  incq symbol_table_size(%rip)
 
-symbol_add_end:
+  testq %r12, %r12
+  jz symbol_add_variable_8
+  cmpq $0, -8(%r13)
+  jg symbol_add_variable_8
+
+  movq -8(%r13), %rax
+  subq $8, %rax
+  movq %rax, 16(%r13)
+  jmp symbol_add_variable_end
+
+symbol_add_variable_8:
+  movq $-8, 16(%r13)
+
+symbol_add_variable_end:
+  incq symbol_table_size(%rip)
   popq %r14
   popq %r13
   popq %r12
   ret
 
 
+
+
+# .symbol_initialize_argument
+# Input:
+#   %rdi = start of argument name
+#   %rsi = length of argument name
+#
+# Output:
+#   %rax = index of insertion in symbol table
+.symbol_initialize_argument:
+  pushq %r12 
+  pushq %r13
+  pushq %r14
+
+  movq symbol_table_size(%rip), %r12
+  cmpq $SYMBOL_TABLE_MAX_ENTRIES, %r12
+  jb symbol_initialize_argument_check_dup
+  call .syntax_error
+
+symbol_initialize_argument_check_dup:
+  movq %rdi, %r12
+  movq %rsi, %r13
+  call .symbol_lookup
+  testq %rdx, %rdx
+  jnz .syntax_error
+
+
+  movq symbol_table_size(%rip), %r14
+  imulq $24, %r14
+  addq $symbol_table, %r14
+
+  movq %r12, (%r14)
+  movq %r13, 8(%r14)
+  movq $0, 16(%r14)
+  movq symbol_table_size(%rip), %rax
+  incq symbol_table_size(%rip)
+
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
+  
+
+
+
+# .symbol_finalize_arguments
+# Input:
+#   %rdi = index of last argument in the table
+#   %rsi = number of arguments
+#
+# Registers:
+#   %r12 = index of last argument/memory location
+#   %r13 = number of arguments
+#   %r14 = iterator over arguments
+.symbol_finalize_arguments:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+
+  movq %rdi, %r12
+  movq %rsi, %r13
+
+  cmpq symbol_table_size(%rip), %r12
+  jb symbol_finalize_arguments_check_table_size
+  testq %r12, %r12
+  jnz .syntax_error
+
+symbol_finalize_arguments_check_table_size:
+  cmpq symbol_table_size(%rip), %r13
+  ja .syntax_error
+
+  imulq $24, %r12
+  addq $symbol_table, %r12
+
+  xorq %r14, %r14
+
+symbol_finalize_arguments_loop:
+  cmpq %r13, %r14
+  je symbol_finalize_arguments_end
+  cmpq $0, 16(%r12)
+  jne .syntax_error
+
+  incq %r14
+  movq %r14, %r8
+  imulq $8, %r8
+  addq $8, %r8
+  movq %r8, 16(%r12)
+  subq $24, %r12
+  jmp symbol_finalize_arguments_loop
+
+symbol_finalize_arguments_end:
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
+
+
+
+  
 
 
 # .symbol_count:

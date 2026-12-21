@@ -24,6 +24,11 @@
 .global .emit_if_end_jump
 .global .emit_else_tag
 .global .emit_end_tag
+.global .emit_while_loop_start_tag
+.global .emit_while_loop_condition_check
+.global .emit_while_loop_start_jump
+.global .emit_while_loop_end_tag
+.global .emit_function_call
 
 
 # .emit
@@ -485,6 +490,156 @@ emit_comparator_end:
   ret
 
 
+# .emit_while_loop_start_tag
+# Input:
+#   %rdi = while loop count
+.emit_while_loop_start_tag:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_while_loop_start_tag_prologue, %rdi
+  movq $ASM_WHILE_LOOP_START_TAG_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_tag_epilogue, %rdi
+  movq $ASM_TAG_EPILOGUE_LEN, %rsi
+  call .emit
+
+  popq %r12
+  ret
+
+
+# .emit_while_loop_end_tag
+# Input:
+#   %rdi = while loop count
+.emit_while_loop_end_tag:
+  pushq %r12
+  movq %rdi, %r12
+
+  movq $asm_while_loop_end_tag_prologue, %rdi
+  movq $ASM_WHILE_LOOP_END_TAG_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_tag_epilogue, %rdi
+  movq $ASM_TAG_EPILOGUE_LEN, %rsi
+  call .emit
+
+  popq %r12
+  ret
+
+
+# .emit_while_loop_condition_check
+# Input:
+#   %rdi = while loop count
+.emit_while_loop_condition_check:
+  pushq %r12
+  movq %rdi, %r12
+  
+  movq $asm_while_loop_condition_check_prologue, %rdi
+  movq $ASM_WHILE_LOOP_CONDITION_CHECK_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+
+  popq %r12
+  ret
+
+
+
+# .emit_while_loop_start_jump
+# Input:
+#   %rdi = while loop count
+.emit_while_loop_start_jump:
+  pushq %r12
+  movq %rdi, %r12
+  
+  movq $asm_while_loop_start_jump_prologue, %rdi
+  movq $ASM_WHILE_LOOP_START_JUMP_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+
+  popq %r12
+  ret
+
+
+
+
+# .emit_function_call
+# Input:
+#   %rdi = function name start
+#   %rsi = function name length
+.emit_function_call:
+  pushq %r12
+  pushq %r13
+  subq $8, %rsp
+
+  movq %rdi, %r12
+  movq %rsi, %r13
+
+  movq $asm_function_call_prologue, %rdi
+  movq $ASM_FUNCTION_CALL_PROLOGUE_LEN, %rsi
+  call .emit
+
+  movq %r12, %rdi
+  movq %r13, %rsi
+  call .emit
+
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+
+  addq $8, %rsp
+  popq %r13
+  popq %r12
+  ret
+
+
+
 
 
 
@@ -571,7 +726,7 @@ asm_add_rsp_epilogue:
 .equ ASM_ADD_RSP_EPILOGUE_LEN, . - asm_add_rsp_epilogue
 
 asm_load_variable_prologue:
-  .ascii "  movq -"
+  .ascii "  movq "
 .equ ASM_LOAD_VARIABLE_PROLOGUE_LEN, . - asm_load_variable_prologue
 
 asm_load_variable_epilogue:
@@ -579,7 +734,7 @@ asm_load_variable_epilogue:
 .equ ASM_LOAD_VARIABLE_EPILOGUE_LEN, . - asm_load_variable_epilogue
 
 asm_store_variable_prologue:
-  .ascii "  movq %rax, -"
+  .ascii "  movq %rax, "
 .equ ASM_STORE_VARIABLE_PROLOGUE_LEN, . - asm_store_variable_prologue
 
 asm_store_variable_epilogue:
@@ -641,7 +796,30 @@ asm_end_tag_prologue:
   .ascii ".end_branch_"
 .equ ASM_END_TAG_PROLOGUE_LEN, . - asm_end_tag_prologue
 
+asm_while_loop_start_tag_prologue:
+  .ascii ".while_loop_start_"
+.equ ASM_WHILE_LOOP_START_TAG_PROLOGUE_LEN, . - asm_while_loop_start_tag_prologue
 
+asm_while_loop_condition_check_prologue:
+  .ascii "  testq %rax, %rax\n"
+  .ascii "  jz .while_loop_end_"
+.equ ASM_WHILE_LOOP_CONDITION_CHECK_PROLOGUE_LEN, . -  asm_while_loop_condition_check_prologue
+
+asm_while_loop_start_jump_prologue:
+  .ascii "  jmp .while_loop_start_"
+.equ ASM_WHILE_LOOP_START_JUMP_PROLOGUE_LEN, . - asm_while_loop_start_jump_prologue
+
+asm_while_loop_end_jump_prologue:
+  .ascii "  jmp .while_loop_end_"
+.equ ASM_WHILE_LOOP_END_JUMP_PROLOGUE_LEN, . - asm_while_loop_end_jump_prologue
+
+asm_while_loop_end_tag_prologue:
+  .ascii ".while_loop_end_"
+.equ ASM_WHILE_LOOP_END_TAG_PROLOGUE_LEN, . - asm_while_loop_end_tag_prologue
+
+asm_function_call_prologue:
+  .ascii "  call "
+.equ ASM_FUNCTION_CALL_PROLOGUE_LEN, . - asm_function_call_prologue
 
 
 .section .data
