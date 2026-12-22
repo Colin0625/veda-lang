@@ -78,6 +78,10 @@ keyword_store_8:
   .ascii "store8"
 .equ KEYWORD_STORE_8_LEN, . - keyword_store_8
 
+keyword_syscall:
+  .ascii "syscall"
+.equ KEYWORD_SYSCALL_LEN, . - keyword_syscall
+
 comparator_equal:
   .ascii "=="
 .equ COMPARATOR_EQUAL_LEN, . - comparator_equal
@@ -136,6 +140,7 @@ comparator_greater:
 .equ TOKEN_STORE_64, 29
 .equ TOKEN_LOAD_8, 30
 .equ TOKEN_STORE_8, 31
+.equ TOKEN_SYSCALL, 32
 
 
 

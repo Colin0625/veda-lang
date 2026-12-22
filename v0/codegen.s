@@ -10,6 +10,13 @@
 .global .emit_ret
 .global .emit_push
 .global .emit_pop
+.global .emit_pop_rax
+.global .emit_pop_rdi
+.global .emit_pop_rsi
+.global .emit_pop_rdx
+.global .emit_pop_r10
+.global .emit_pop_r8
+.global .emit_pop_r9
 .global .emit_add
 .global .emit_sub
 .global .emit_mlt
@@ -34,7 +41,13 @@
 .global .emit_store8
 .global .emit_load64
 .global .emit_store64
-
+.global .emit_mov_to_rdi
+.global .emit_mov_to_rsi
+.global .emit_mov_to_rdx
+.global .emit_mov_to_r8
+.global .emit_mov_to_r9
+.global .emit_mov_to_r10
+.global .emit_syscall
 
 # .emit
 # Input:
@@ -164,6 +177,48 @@
 .emit_pop:
   leaq asm_pop(%rip), %rdi
   movq $ASM_POP_LEN, %rsi
+  jmp .emit
+
+# .emit_pop_rax 
+.emit_pop_rax:
+  leaq asm_pop_rax(%rip), %rdi
+  movq $ASM_POP_RAX_LEN, %rsi
+  jmp .emit
+
+# .emit_pop_rdi
+.emit_pop_rdi:
+  leaq asm_pop_rdi(%rip), %rdi
+  movq $ASM_POP_RDI_LEN, %rsi
+  jmp .emit
+
+# .emit_pop_rsi
+.emit_pop_rsi:
+  leaq asm_pop_rsi(%rip), %rdi
+  movq $ASM_POP_RSI_LEN, %rsi
+  jmp .emit
+
+# .emit_pop_rdx
+.emit_pop_rdx:
+  leaq asm_pop_rdx(%rip), %rdi
+  movq $ASM_POP_RDX_LEN, %rsi
+  jmp .emit
+
+# .emit_pop_r10
+.emit_pop_r10:
+  leaq asm_pop_r10(%rip), %rdi
+  movq $ASM_POP_R10_LEN, %rsi
+  jmp .emit
+
+# .emit_pop_r9
+.emit_pop_r9:
+  leaq asm_pop_r9(%rip), %rdi
+  movq $ASM_POP_R9_LEN, %rsi
+  jmp .emit
+
+# .emit_pop_r8
+.emit_pop_r8:
+  leaq asm_pop_r8(%rip), %rdi
+  movq $ASM_POP_R8_LEN, %rsi
   jmp .emit
 
 
@@ -709,6 +764,102 @@ emit_comparator_end:
   addq $8, %rsp
   ret
 
+# .emit_mov_to_rdi
+.emit_mov_to_rdi:
+  subq $8, %rsp
+  movq $asm_store_variable_prologue, %rdi
+  movq $ASM_STORE_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+  movq $asm_rdi, %rdi
+  movq $ASM_RDI_LEN, %rsi
+  call .emit
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
+
+# .emit_mov_to_rsi
+.emit_mov_to_rsi:
+  subq $8, %rsp
+  movq $asm_store_variable_prologue, %rdi
+  movq $ASM_STORE_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+  movq $asm_rsi, %rdi
+  movq $ASM_RSI_LEN, %rsi
+  call .emit
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
+
+# .emit_mov_to_rdx
+.emit_mov_to_rdx:
+  subq $8, %rsp
+  movq $asm_store_variable_prologue, %rdi
+  movq $ASM_STORE_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+  movq $asm_rdx, %rdi
+  movq $ASM_RDX_LEN, %rsi
+  call .emit
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
+
+# .emit_mov_to_r8
+.emit_mov_to_r8:
+  subq $8, %rsp
+  movq $asm_store_variable_prologue, %rdi
+  movq $ASM_STORE_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+  movq $asm_r8, %rdi
+  movq $ASM_R8_LEN, %rsi
+  call .emit
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
+
+# .emit_mov_to_r9
+.emit_mov_to_r9:
+  subq $8, %rsp
+  movq $asm_store_variable_prologue, %rdi
+  movq $ASM_STORE_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+  movq $asm_r9, %rdi
+  movq $ASM_R9_LEN, %rsi
+  call .emit
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
+
+# .emit_mov_to_r10
+.emit_mov_to_r10:
+  subq $8, %rsp
+  movq $asm_store_variable_prologue, %rdi
+  movq $ASM_STORE_VARIABLE_PROLOGUE_LEN, %rsi
+  call .emit
+  movq $asm_r10, %rdi
+  movq $ASM_R10_LEN, %rsi
+  call .emit
+  movq $newline, %rdi
+  movq $1, %rsi
+  call .emit
+  addq $8, %rsp
+  ret
+
+# .emit_syscall
+.emit_syscall:
+  movq $asm_syscall, %rdi
+  movq $ASM_SYSCALL_LEN, %rsi
+  jmp .emit
+
 
 
 
@@ -762,6 +913,34 @@ asm_pop:
   .ascii "  popq %rcx\n"
 .equ ASM_POP_LEN, . - asm_pop
 
+asm_pop_rax:
+  .ascii "  popq %rax\n"
+.equ ASM_POP_RAX_LEN, . - asm_pop_rax
+
+asm_pop_rdi:
+  .ascii "  popq %rdi\n"
+.equ ASM_POP_RDI_LEN, . - asm_pop_rdi
+
+asm_pop_rsi:
+  .ascii "  popq %rsi\n"
+.equ ASM_POP_RSI_LEN, . - asm_pop_rsi
+
+asm_pop_rdx:
+  .ascii "  popq %rdx\n"
+.equ ASM_POP_RDX_LEN, . - asm_pop_rdx
+
+asm_pop_r8:
+  .ascii "  popq %r8\n"
+.equ ASM_POP_R8_LEN, . - asm_pop_r8
+
+asm_pop_r9:
+  .ascii "  popq %r9\n"
+.equ ASM_POP_R9_LEN, . - asm_pop_r9
+
+asm_pop_r10:
+  .ascii "  popq %r10\n"
+.equ ASM_POP_R10_LEN, . - asm_pop_r10
+
 asm_add:
   .ascii "  addq %rcx, %rax\n"
 .equ ASM_ADD_LEN, . - asm_add
@@ -809,6 +988,30 @@ asm_store_variable_prologue:
 asm_store_variable_epilogue:
   .ascii "(%rbp)\n"
 .equ ASM_STORE_VARIABLE_EPILOGUE_LEN, . - asm_store_variable_epilogue
+
+asm_rdi:
+  .ascii "%rdi"
+.equ ASM_RDI_LEN, . - asm_rdi
+
+asm_rsi:
+  .ascii "%rsi"
+.equ ASM_RSI_LEN, . - asm_rsi
+
+asm_rdx:
+  .ascii "%rdx"
+.equ ASM_RDX_LEN, . - asm_rdx
+
+asm_r8:
+  .ascii "%r8"
+.equ ASM_R8_LEN, . - asm_r8
+
+asm_r9:
+  .ascii "%r9"
+.equ ASM_R9_LEN, . - asm_r9
+
+asm_r10:
+  .ascii "%r10"
+.equ ASM_R10_LEN, . - asm_r10
 
 asm_comparator_prologue:
   .ascii "  cmpq %rax, %rcx\n"
@@ -908,6 +1111,9 @@ asm_store64:
   .ascii "  movq %rax, (%rcx)\n"
 .equ ASM_STORE64_LEN, . - asm_store64
 
+asm_syscall:
+  .ascii "  syscall\n"
+.equ ASM_SYSCALL_LEN, . - asm_syscall
 
 .section .data
 integer_buffer:

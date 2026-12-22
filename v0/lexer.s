@@ -426,6 +426,17 @@ check_small_lexeme_end:
   movq $1, %rdx
   jnz compare_to_keywords_end
 
+  # compared to syscall
+  movq %r12, %rdi
+  movq %r13, %rsi
+  movq $keyword_syscall, %rdx
+  movq $KEYWORD_SYSCALL_LEN, %rcx
+  call .lexeme_is_keyword
+  testb %al, %al
+  movq $TOKEN_SYSCALL, %rax
+  movq $1, %rdx
+  jnz compare_to_keywords_end
+
   # no valid token
   movq $0, %rdx
 

@@ -1,7 +1,11 @@
 fn main() {
-  let x = 5;
-  let y = addr(x);
-  store64(y, 10);
+  let ptr = syscall(9, 0, 4096, 3, 34, 0 - 1, 0);
 
-  return x;
+  if (ptr < 0) {
+    return 1;
+  }
+
+  store64(ptr, 123);
+
+  return load64(ptr);
 }

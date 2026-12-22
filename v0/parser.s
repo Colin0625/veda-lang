@@ -66,9 +66,6 @@ parse_file_loop_end:
   cmpq $TOKEN_LET, current_token_type(%rip)
   je .declare_variable
 
-  cmpq $TOKEN_IDENTIFIER, current_token_type(%rip)
-  je .handle_identifier
-
   cmpq $TOKEN_IF, current_token_type(%rip)
   je .parse_if_statement
 
@@ -81,10 +78,74 @@ parse_file_loop_end:
   cmpq $TOKEN_STORE_64, current_token_type(%rip)
   je .parse_store64
 
+  cmpq $TOKEN_SYSCALL, current_token_type(%rip)
+  je .parse_syscall_statement
+
+  cmpq $TOKEN_IDENTIFIER, current_token_type(%rip)
+  je .handle_identifier
+
   jmp .syntax_error
 
 
 
+
+
+
+# .parse_syscall
+.parse_syscall:
+  subq $8, %rsp
+  movq $TOKEN_SYSCALL, %rdi
+  call .expect_token
+  movq $TOKEN_OPEN_PAREN, %rdi
+  call .expect_token
+
+  call .parse_expression
+  call .emit_push
+  movq $TOKEN_COMMA, %rdi
+  call .expect_token
+
+  call .parse_expression
+  call .emit_push
+  movq $TOKEN_COMMA, %rdi
+  call .expect_token
+
+  call .parse_expression
+  call .emit_push
+  movq $TOKEN_COMMA, %rdi
+  call .expect_token
+
+  call .parse_expression
+  call .emit_push
+  movq $TOKEN_COMMA, %rdi
+  call .expect_token
+
+  call .parse_expression
+  call .emit_push
+  movq $TOKEN_COMMA, %rdi
+  call .expect_token
+
+  call .parse_expression
+  call .emit_push
+  movq $TOKEN_COMMA, %rdi
+  call .expect_token
+
+  call .parse_expression
+  call .emit_push
+
+  call .emit_pop_r9
+  call .emit_pop_r8
+  call .emit_pop_r10
+  call .emit_pop_rdx
+  call .emit_pop_rsi
+  call .emit_pop_rdi
+  call .emit_pop_rax
+
+  call .emit_syscall
+
+  movq $TOKEN_CLOSE_PAREN, %rdi
+  call .expect_token
+  addq $8, %rsp
+  ret
 
 
 # .parse_while_loop
@@ -184,6 +245,15 @@ parse_if_statement_emit_end_tag:
   jmp .assign_variable
 
 
+
+# .parse_syscall_statement
+.parse_syscall_statement:
+  subq $8, %rsp
+  call .parse_syscall
+  movq $TOKEN_SEMICOLON, %rdi
+  call .expect_token
+  addq $8, %rsp
+  ret
 
 
 # .parse_function_call_statement
@@ -419,8 +489,14 @@ check_primary_is_load8:
 
 check_primary_is_load64:
   cmpq $TOKEN_LOAD_64, current_token_type(%rip)
-  jne check_primary_is_identifier
+  jne check_primary_is_syscall
   call .parse_load64
+  jmp parse_primary_end
+
+check_primary_is_syscall:
+  cmpq $TOKEN_SYSCALL, current_token_type(%rip)
+  jne check_primary_is_identifier
+  call .parse_syscall
   jmp parse_primary_end
 
 check_primary_is_identifier:
