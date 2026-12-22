@@ -82,6 +82,10 @@ keyword_syscall:
   .ascii "syscall"
 .equ KEYWORD_SYSCALL_LEN, . - keyword_syscall
 
+keyword_comment:
+  .ascii "//"
+.equ KEYWORD_COMMENT_LEN, . - keyword_comment
+
 comparator_equal:
   .ascii "=="
 .equ COMPARATOR_EQUAL_LEN, . - comparator_equal
@@ -170,6 +174,8 @@ delim_quote:
   .ascii "\""
 delim_backslash:
   .ascii "\\"
+delim_forwardslash:
+  .ascii "/"
 add_op:
   .ascii "+"
 sub_op:

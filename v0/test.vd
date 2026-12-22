@@ -7,7 +7,7 @@ fn strlen(ptr) {
 
   return len;
 }
-
+// hello
 fn print(str) {
   syscall(1, 1, str, strlen(str), 0, 0, 0);
 }

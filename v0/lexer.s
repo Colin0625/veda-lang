@@ -42,8 +42,23 @@ handle_whitespace:
   movq %rax, %r12
   movq %rax, %r14
   testb %dl, %dl
-  jz check_opening_quote
+  jz next_lexeme_check_comment
   jmp reached_eof
+
+next_lexeme_check_comment:
+  movb (%r12), %r8b
+  cmpb delim_forwardslash, %r8b
+  jne check_opening_quote
+  movb 1(%r12), %r8b
+  cmpb delim_forwardslash, %r8b
+  jne check_opening_quote
+  addq $2, %r12
+  movq %r12, %rdi
+  movq %r15, %rsi
+  call .skip_comment
+  movq %rax, %rdi
+  movq %r15, %rsi
+  jmp handle_whitespace
 
 check_opening_quote:
   movb (%rdi), %r8b
@@ -75,7 +90,7 @@ next_lexeme_length:
   call .get_lexeme_length
   movq %rax, %r13
   movq %rdx, %r14
-
+  
 next_lexeme_token:
   movq %r12, %rdi
   movq %r13, %rsi
@@ -98,6 +113,41 @@ end_next_token:
   popq %r12
   ret
 
+
+
+# .skip_comment
+# Input:
+#   %rdi = start of comment, after comment keyword
+#   %rsi = end of file
+#
+# Output:
+#   %rax = new cursor location
+#
+# Registers:
+#   %r12 = cursor
+#   %r13 = end of file
+.skip_comment:
+  pushq %r12
+  pushq %r13
+
+  movq %rdi, %r12
+  movq %rsi, %r13
+  
+skip_comment_loop:
+  movb (%r12), %r8b
+  cmpb %r8b, newline
+  je skip_comment_end
+  cmpq %r12, %r13
+  je skip_comment_end
+  incq %r12
+  jmp skip_comment_loop
+
+skip_comment_end:
+  incq %r12
+  movq %r12, %rax
+  popq %r13
+  popq %r12
+  ret
 
 
 
