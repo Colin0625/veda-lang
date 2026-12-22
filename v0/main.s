@@ -15,26 +15,15 @@ _start:
   call .load_source
   movq %rax, input_file_length(%rip)
   movq %rax, %r15
-
-
-  movq $file_buffer, %rdi
-  movq %rax, %rsi
-  call .print_str
-  call .print_newline
-
-
-
   
   leaq file_buffer(%rip), %r14
   addq %r15, %r14
 
   movq $file_buffer, %rdx
 
-
   movq %rdx, %rdi
   movq %r14, %rsi
   call .parse_file
-
 
   call .exit
 

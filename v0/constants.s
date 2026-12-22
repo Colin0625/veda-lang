@@ -16,7 +16,7 @@
 .equ EXIT_SUCCESS, 0
 .equ EXIT_FAILURE, 1
 
-.equ SOURCE_CAPACITY, 4096
+.equ SOURCE_CAPACITY, 1048576
 
 
 
@@ -141,6 +141,7 @@ comparator_greater:
 .equ TOKEN_LOAD_8, 30
 .equ TOKEN_STORE_8, 31
 .equ TOKEN_SYSCALL, 32
+.equ TOKEN_STRING, 33
 
 
 
@@ -152,7 +153,7 @@ delim_semicolon:
 delim_newline:
   .ascii "\n"
 delim_tab:
-  .ascii "  "
+  .ascii "\t"
 delim_comma:
   .ascii ","
 newline:
@@ -165,6 +166,10 @@ delim_open_curly:
   .ascii "{"
 delim_close_curly:
   .ascii "}"
+delim_quote:
+  .ascii "\""
+delim_backslash:
+  .ascii "\\"
 add_op:
   .ascii "+"
 sub_op:

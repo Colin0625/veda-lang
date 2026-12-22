@@ -42,8 +42,22 @@ handle_whitespace:
   movq %rax, %r12
   movq %rax, %r14
   testb %dl, %dl
-  jz check_single
+  jz check_opening_quote
   jmp reached_eof
+
+check_opening_quote:
+  movb (%rdi), %r8b
+  cmpb delim_quote, %r8b
+  jne check_single
+  movq %r12, %rdi
+  movq %r15, %rsi
+  call .lex_string
+  movq %rax, %r14
+  movq %rdx, %r12
+  movq %rcx, %r13
+  movq $TOKEN_STRING, %rax
+  movq $0, %rcx
+  jmp end_next_token
 
 check_single:
   movq %r12, %rdi
@@ -85,6 +99,57 @@ end_next_token:
   ret
 
 
+
+
+# .lex_string
+# Input
+#   %rdi = start of lexeme
+#   %rsi = end of file
+#
+# Output:
+#   %rax = next token start
+#   %rdx = lexeme address
+#   %rcx = lexeme length
+.lex_string:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+
+  movq %rdi, %r12
+  incq %r12
+  movq %r12, %r14
+  movq %rsi, %r13
+  
+
+lex_string_loop:
+  cmpq %r14, %r13
+  je .syntax_error
+  movb (%r14), %r8b
+
+  cmpb delim_backslash, %r8b
+  jne lex_string_check_end
+  incq %r14
+  cmpq %r14, %r13
+  je .syntax_error
+  incq %r14
+  jmp lex_string_loop
+
+lex_string_check_end:
+  cmpb delim_quote, %r8b
+  je lex_string_end
+  incq %r14
+  jmp lex_string_loop
+
+lex_string_end:
+  movq %r14, %rax
+  incq %rax
+  movq %r12, %rdx
+  movq %r14, %rcx
+  subq %r12, %rcx
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
 
 
 

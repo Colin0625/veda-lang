@@ -44,6 +44,7 @@ parse_file_loop:
   jmp parse_file_loop
 
 parse_file_loop_end:
+  call .store_all_strings
   addq $8, %rsp
   ret
 
@@ -495,8 +496,14 @@ check_primary_is_load64:
 
 check_primary_is_syscall:
   cmpq $TOKEN_SYSCALL, current_token_type(%rip)
-  jne check_primary_is_identifier
+  jne check_primary_is_string
   call .parse_syscall
+  jmp parse_primary_end
+
+check_primary_is_string:
+  cmpq $TOKEN_STRING, current_token_type(%rip)
+  jne check_primary_is_identifier
+  call .parse_string
   jmp parse_primary_end
 
 check_primary_is_identifier:
@@ -516,6 +523,28 @@ parse_primary_variable:
 parse_primary_end:
   addq $8, %rsp
   ret
+
+
+
+
+# .parse_string
+.parse_string:
+  pushq %r12
+  cmpq $TOKEN_STRING, current_token_type(%rip)
+  jne .syntax_error
+  call .string_table_count
+  movq %rax, %r12
+  movq current_token_start(%rip), %rdi
+  movq current_token_length(%rip), %rsi
+  call .string_table_add
+  movq %r12, %rdi
+  call .emit_string_pointer
+  call .advance_token
+  popq %r12
+  ret
+
+
+
 
 
 

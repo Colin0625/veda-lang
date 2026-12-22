@@ -1,11 +1,28 @@
-fn main() {
-  let ptr = syscall(9, 0, 4096, 3, 34, 0 - 1, 0);
+fn strlen(ptr) {
+  let len = 0;
 
-  if (ptr < 0) {
-    return 1;
+  while (load8(ptr + len) != 0) {
+    len = len + 1;
   }
 
-  store64(ptr, 123);
+  return len;
+}
 
-  return load64(ptr);
+fn print(str) {
+  syscall(1, 1, str, strlen(str), 0, 0, 0);
+}
+
+fn main(argc, argv) {
+  let i = 0;
+
+  while (i < argc) {
+    let arg = load64(argv + i * 8);
+
+    print(arg);
+    print("\n");
+
+    i = i + 1;
+  }
+
+  return 0;
 }

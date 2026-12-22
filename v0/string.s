@@ -12,6 +12,9 @@
 .global .int_to_str
 .global .is_operator
 .global .is_identifier
+.global .string_table_add
+.global .string_table_count
+.global .store_all_strings
 
 
 # .print_str
@@ -151,7 +154,8 @@ end_compare_str_loop_true:
   je end_is_delim_true
   cmpb %r8b, delim_comma
   je end_is_delim_true
-
+  cmpb %r8b, delim_quote
+  je end_is_delim_true
 
   popq %r12
   movq $0, %rax
@@ -444,3 +448,83 @@ is_letter_end:
 is_digit_false:
   movq $0, %rax
   ret
+
+
+
+
+
+# .string_table_add
+# Input:
+#   %rdi = string start
+#   %rsi = string length
+.string_table_add:
+  pushq %r12
+  movq string_table_size(%rip), %r12
+  cmpq $STRING_TABLE_MAX_ENTRIES, %r12
+  je .syntax_error
+  imulq $STRING_TABLE_ENTRY_SIZE, %r12
+  addq $string_table, %r12
+  movq %rdi, (%r12)
+  movq %rsi, 8(%r12)
+  incq string_table_size(%rip)
+  popq %r12
+  ret
+
+# .string_table_count
+.string_table_count:
+  movq string_table_size(%rip), %rax
+  ret
+
+
+# .store_all_strings
+.store_all_strings:
+  pushq %r12
+  pushq %r13
+  subq $8, %rsp
+
+  xorq %r12, %r12
+  movq string_table_size(%rip), %r13
+
+  call .emit_rodata_section
+
+store_all_strings_loop:
+  cmpq %r13, %r12
+  jge store_all_strings_end
+  
+  movq %r12, %rdi
+
+  imulq $STRING_TABLE_ENTRY_SIZE, %r12, %rax
+  leaq string_table(%rip), %rcx
+  movq (%rcx, %rax, 1), %rsi 
+  movq 8(%rcx, %rax, 1), %rdx
+
+  call .emit_string_storage
+  incq %r12
+  jmp store_all_strings_loop
+
+store_all_strings_end:
+  addq $8, %rsp
+  popq %r13
+  popq %r12
+  ret
+
+
+
+
+
+
+.section .bss
+.balign 8
+.equ STRING_TABLE_MAX_ENTRIES, 256
+.equ STRING_TABLE_ENTRY_SIZE, 16
+
+string_table_size:
+  .skip 8
+
+string_table:
+  .skip STRING_TABLE_ENTRY_SIZE * STRING_TABLE_MAX_ENTRIES
+
+
+
+
+

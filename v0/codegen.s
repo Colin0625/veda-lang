@@ -48,6 +48,9 @@
 .global .emit_mov_to_r9
 .global .emit_mov_to_r10
 .global .emit_syscall
+.global .emit_string_pointer
+.global .emit_string_storage
+.global .emit_rodata_section
 
 # .emit
 # Input:
@@ -861,6 +864,88 @@ emit_comparator_end:
   jmp .emit
 
 
+# .emit_string_pointer
+# Input:
+#   %rdi = index of string in string table
+.emit_string_pointer:
+  pushq %r12
+  movq %rdi, %r12
+  movq $asm_string_pointer_prologue, %rdi
+  movq $ASM_STRING_POINTER_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_integer_suffix, %rdi
+  movq $ASM_INTEGER_SUFFIX_LEN, %rsi
+  call .emit
+  popq %r12
+  ret
+
+
+# .emit_rodata_section
+.emit_rodata_section:
+  movq $asm_rodata_section, %rdi
+  movq $ASM_RODATA_SECTION_LEN, %rsi
+  jmp .emit
+
+# .emit_string_storage
+# Input:
+#   %rdi = index in string table
+#   %rsi = string start
+#   %rdx = string length
+.emit_string_storage:
+  pushq %r12
+  pushq %r13
+  pushq %r14
+
+  movq %rdi, %r12
+  movq %rsi, %r13
+  movq %rdx, %r14
+
+  movq $asm_string_storage_prologue, %rdi
+  movq $ASM_STRING_STORAGE_PROLOGUE_LEN, %rsi
+  call .emit
+
+  # Convert integer to string
+  movq %r12, %rdi
+  leaq integer_buffer(%rip), %rsi
+  call .int_to_str
+
+  # Emit integer string
+  movq %rax, %rdi
+  movq %rdx, %rsi
+  call .emit
+
+  movq $asm_string_storage_middle, %rdi
+  movq $ASM_STRING_STORAGE_MIDDLE_LEN, %rsi
+  call .emit
+
+  movq %r13, %rdi
+  movq %r14, %rsi
+  call .emit
+
+  movq $asm_string_storage_epilogue, %rdi
+  movq $ASM_STRING_STORAGE_EPILOGUE_LEN, %rsi
+  call .emit
+
+  popq %r14
+  popq %r13
+  popq %r12
+  ret
+
+
+
+
+
 
 
 
@@ -869,7 +954,10 @@ asm_header:
   .ascii ".section .text\n"
   .ascii ".global _start\n"
   .ascii "_start:\n"
-  .ascii "  subq $8, %rsp\n"
+  .ascii "  movq (%rsp), %rax\n"
+  .ascii "  leaq 8(%rsp), %rcx\n"
+  .ascii "  pushq %rax\n"
+  .ascii "  pushq %rcx\n"
   .ascii "  call main\n"
   .ascii "  movq %rax, %rdi\n"
   .ascii "  movq $60, %rax\n"
@@ -1114,6 +1202,27 @@ asm_store64:
 asm_syscall:
   .ascii "  syscall\n"
 .equ ASM_SYSCALL_LEN, . - asm_syscall
+
+asm_string_pointer_prologue:
+  .ascii "  movq $.string_literal_"
+.equ ASM_STRING_POINTER_PROLOGUE_LEN, . - asm_string_pointer_prologue
+
+asm_string_storage_prologue:
+  .ascii ".string_literal_"
+.equ ASM_STRING_STORAGE_PROLOGUE_LEN, . - asm_string_storage_prologue
+
+asm_string_storage_middle:
+  .ascii ":\n"
+  .ascii "  .asciz \""
+.equ ASM_STRING_STORAGE_MIDDLE_LEN, . - asm_string_storage_middle
+
+asm_string_storage_epilogue:
+  .ascii "\"\n"
+.equ ASM_STRING_STORAGE_EPILOGUE_LEN, . - asm_string_storage_epilogue
+
+asm_rodata_section:
+  .ascii ".section .rodata\n"
+.equ ASM_RODATA_SECTION_LEN, . - asm_rodata_section
 
 .section .data
 integer_buffer:
