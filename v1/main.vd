@@ -1,0 +1,481 @@
+
+
+
+// Constants
+fn PAGE_SIZE() { return 4096; }
+
+
+
+
+// Tokens
+fn TOKEN_RETURN() { return 0; }
+fn TOKEN_EOF() { return 1; }
+fn TOKEN_SEMICOLON() { return 2; }
+fn TOKEN_INTEGER() { return 3; }
+fn TOKEN_STRING() { return 4; }
+fn TOKEN_EQUAL() { return 5; }
+fn TOKEN_NOT_EQUAL() { return 6; }
+fn TOKEN_LESS_EQUAL() { return 7; }
+fn TOKEN_GREATER_EQUAL() { return 8; }
+fn TOKEN_OPEN_PAREN() { return 9; }
+fn TOKEN_CLOSE_PAREN() { return 10; }
+fn TOKEN_OPEN_CURLY() { return 11; }
+fn TOKEN_CLOSE_CURLY() { return 12; }
+fn TOKEN_PLUS() { return 13; }
+fn TOKEN_MINUS() { return 14; }
+fn TOKEN_ASTERISK() { return 15; }
+fn TOKEN_LESS_THAN() { return 16; }
+fn TOKEN_GREATER_THAN() { return 17; }
+fn TOKEN_ASSIGN() { return 18; }
+fn TOKEN_COMMA() { return 19; }
+fn TOKEN_FN() { return 20; }
+fn TOKEN_LET() { return 21; }
+fn TOKEN_IF() { return 22; }
+fn TOKEN_ELSE() { return 23; }
+fn TOKEN_WHILE() { return 24; }
+fn TOKEN_IDENTIFIER() { return 25; }
+
+
+
+
+
+
+// Symbols
+fn SYMBOL_SPACE() { return load8(" "); }
+fn SYMBOL_TAB() { return load8("\t"); }
+fn SYMBOL_NEWLINE() { return load8("\n"); }
+fn SYMBOL_BACK_SLASH() { return load8("\\"); }
+fn SYMBOL_QUOTE() { return load8("\""); }
+fn SYMBOL_OPEN_PAREN() { return load8("("); }
+fn SYMBOL_CLOSE_PAREN() { return load8(")"); }
+fn SYMBOL_OPEN_CURLY() { return load8("{"); }
+fn SYMBOL_CLOSE_CURLY() { return load8("}"); }
+fn SYMBOL_SEMICOLON() { return load8(";"); }
+fn SYMBOL_PLUS() { return load8("+"); }
+fn SYMBOL_MINUS() { return load8("-"); }
+fn SYMBOL_ASTERISK() { return load8("*"); }
+fn SYMBOL_FORWARD_SLASH() { return load8("/"); }
+fn SYMBOL_LESS_THAN() { return load8("<"); }
+fn SYMBOL_GREATER_THAN() { return load8(">"); }
+fn SYMBOL_ASSIGN() { return load8("="); }
+fn SYMBOL_UNDERSCORE() { return load8("_"); }
+fn SYMBOL_COMMA() { return load8(","); }
+
+fn SYMBOL_EQUAL() { return "=="; }
+fn SYMBOL_NOT_EQUAL() { return "!="; }
+fn SYMBOL_LESS_EQUAL() { return "<="; }
+fn SYMBOL_GREATER_EQUAL() {return ">="; }
+
+
+
+
+// Keywords
+fn KEYWORD_FN() { return "fn"; }
+fn KEYWORD_LET() { return "let"; }
+fn KEYWORD_RETURN() { return "return"; }
+fn KEYWORD_IF() { return "if"; }
+fn KEYWORD_ELSE() { return "else"; }
+fn KEYWORD_WHILE() { return "while"; }
+
+
+
+
+
+
+
+
+
+// Syscall codes
+fn SYS_READ() { return 0; }
+fn SYS_WRITE() { return 1; }
+fn SYS_OPEN() { return 2; }
+fn SYS_CLOSE() { return 3; }
+fn SYS_MMAP() { return 9; }
+fn SYS_EXIT() { return 60; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+fn request_heap(page_size) {
+  let pheap = syscall(SYS_MMAP(), 0, page_size, 3, 34, 0 - 1, 0);
+  store64(pheap, pheap + 16);
+  store64(pheap + 8, pheap + page_size);
+  return pheap;
+}
+
+fn reset_page(pheap) {
+  let page_size = load64(pheap + 8) - pheap;
+  store64(pheap, pheap + 16);
+  let cursor = 0;
+  while (cursor < (page_size - 16) / 8) {
+    store64(pheap + (cursor * 8), 0);
+    cursor = cursor + 8;
+  }
+  return pheap;
+}
+
+fn alloc(pheap, size) {
+  let pcursor = load64(pheap);
+  let pend = load64(pheap + 8);
+
+  let space_left = pend - pcursor;
+  let alloc_size = 0;
+  if (size <= 16) { alloc_size = 16; }
+  else {
+    if (size <= 32) { alloc_size = 32; }
+    else {
+      if (size <= 64) { alloc_size = 64; }
+      else {
+        if (size <= 128) { alloc_size = 128; }
+        else {
+          if (size <= 256) { alloc_size = 256; }
+          else {
+            if (size <= 512) { alloc_size = 512; }
+            else {
+              if (size <= 1024) { alloc_size = 1024; }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (alloc_size > space_left) {
+    throw_error("Out of memory");
+  }
+
+  store64(pheap, pcursor + alloc_size);
+
+  return pcursor;
+}
+
+fn str_len(pstr) {
+  let pcursor = pstr;
+  while (load8(pcursor) != 0) {
+    pcursor = pcursor + 1;
+  }
+  return pcursor - pstr;
+}
+
+fn throw_error(perror_msg) {
+  print("ERROR: ");
+  print(perror_msg);
+  exit();
+}
+
+fn exit() {
+  syscall(60, 1, 0, 0, 0, 0, 0);
+}
+
+fn open_source_file(pfilename) {
+  // flags set to 0 for read only
+  return syscall(SYS_OPEN(), pfilename, 0, 0, 0, 0, 0);
+}
+
+fn print(pstr) {
+  return syscall(SYS_WRITE(), 1, pstr, str_len(pstr), 0, 0, 0);
+}
+
+fn print_len(pstr, len) {
+  return syscall(SYS_WRITE(), 1, pstr, len, 0, 0, 0);
+}
+
+fn int_to_str(int, pbuffer) {
+  let pptr = pbuffer;
+  let z = load8("0");
+  if (int == 0) {
+    store8(pbuffer, "0");
+    store8(pbuffer + 1, 0);
+    return 1;
+  }
+  while (int > 0) {
+    let pre = int;
+    int = int / 10;
+    let ones_place = pre - int * 10;
+
+    store8(pptr, z + ones_place);
+    pptr = pptr + 1;
+  }
+
+  let len = pptr - pbuffer;
+  reverse_str(pbuffer, len);
+  store8(pbuffer + len, 0);
+  return len;
+}
+
+fn reverse_str(pstr, len) {
+  let n = len;
+
+  let pleft = pstr;
+  let pright = pstr + n - 1;
+
+  while (pleft < pright) {
+    let tmp = load8(pleft);
+    store8(pleft, load8(pright));
+    store8(pright, tmp);
+    pleft = pleft + 1;
+    pright = pright - 1;
+  }
+
+  return pstr;
+}
+
+fn copy_str(pstr, length, pbuffer) {
+  let cursor = 0;
+  while (cursor < length) {
+    store8(pbuffer + cursor, load8(pstr + cursor));
+    cursor = cursor + 1;
+  }
+  return pbuffer;
+}
+
+fn cmp_str(pstr1, pstr2, len) {
+  let cursor = 0;
+  while (cursor < len) {
+    if (load8(pstr1 + cursor) != load8(pstr2 + cursor)) { return 0; }
+    cursor = cursor + 1;
+  }
+  return 1;
+}
+
+fn load_source(pfilename, pbytes_read) {
+  // open file
+  let fd = syscall(SYS_OPEN(), pfilename, 0, 0, 0, 0, 0);
+  if (fd < 0) {
+    throw_error("Error opening source file");
+  }
+
+  let file_buffer_size = 256*4096;
+
+  // allocate buffer
+  let psource_buffer = syscall(SYS_MMAP(), 0, file_buffer_size, 3, 34, 0 - 1, 0);
+
+  // read file into buffer
+  let bytes_read = syscall(SYS_READ(), fd, psource_buffer, file_buffer_size, 0, 0, 0);
+  if (load64(pbytes_read) < 0) {
+    throw_error("Error reading source file");
+  }
+
+  // store bytes read into pointer to int
+  store64(pbytes_read, bytes_read);
+
+  let status = syscall(SYS_CLOSE(), fd, 0, 0, 0, 0, 0);
+  if (status < 0) {
+    throw_error("Error closing file");
+  }
+
+  print("Successfully opened source file and read contents\n");
+
+  return psource_buffer;  
+}
+
+
+
+
+
+
+// Lexer Output Layout:
+// +0:    Last Token Type
+// +8:    Last Token Value
+// +16:   Last Lexeme Start
+// +24:   Last Lexeme Length
+
+// Lexer
+// Returns new cursor location
+fn next_token(plexer_output, pcursor, peof) {
+
+  // Remove whitespace
+  while (is_whitespace(pcursor) == 1) { pcursor = pcursor + 1; }
+
+  let current_char = load8(pcursor);
+  // Check if comment
+  if (current_char == SYMBOL_FORWARD_SLASH()) {
+    if (load8(pcursor+1) == SYMBOL_FORWARD_SLASH()) {
+      return next_token(plexer_output, remove_whitespace(pcursor, peof), peof);
+    }
+  }
+
+  // Check if end of file
+  if (pcursor == peof) {
+    lex_eof(plexer_output);
+    return pcursor;
+  }
+
+
+  // Check if string literal
+  if (current_char == SYMBOL_QUOTE()) {
+    return lex_string(plexer_output, pcursor, peof);
+  }
+
+
+  // Check if symbol
+  let token_type = 0;
+  let symbol_len = 0;
+  if (is_symbol(pcursor, addr(token_type), addr(symbol_len))) {
+    return lex_symbol(plexer_output, pcursor, token_type, symbol_len);
+  }
+}
+
+fn lex_symbol(plexer_output, pcursor, token_type, symbol_len) {
+  store64(plexer_output, token_type);
+  store64(plexer_output+8, 0);
+  store64(plexer_output+16, pcursor);
+  store64(plexer_output+24, symbol_len);
+  return pcursor + symbol_len;
+}
+
+fn lex_eof(plexer_output) {
+  store64(plexer_output, TOKEN_EOF());
+  store64(plexer_output+8, 0);
+  store64(plexer_output+16, 0);
+  store64(plexer_output+24, 0);
+}
+
+fn is_delim(pchar) {
+  let token_type = 0;
+  let symbol_len = 0;
+  let res = is_symbol(pchar, addr(token_type), addr(symbol_len));
+  if (is_whitespace(pchar)) { res = 1; }
+  if (load8(pchar) == SYMBOL_QUOTE()) { res = 1; }
+  return res;
+}
+
+fn is_symbol(pchar, ptoken_type, psymbol_len) {
+  store64(psymbol_len, 2);
+  store64(ptoken_type, TOKEN_EQUAL());
+  if (cmp_str(pchar, SYMBOL_EQUAL(), str_len(SYMBOL_EQUAL()))) { return 1; }
+  store64(ptoken_type, TOKEN_NOT_EQUAL());
+  if (cmp_str(pchar, SYMBOL_NOT_EQUAL(), str_len(SYMBOL_NOT_EQUAL()))) { return 1; }
+  store64(ptoken_type, TOKEN_GREATER_EQUAL());
+  if (cmp_str(pchar, SYMBOL_GREATER_EQUAL(), str_len(SYMBOL_GREATER_EQUAL()))) { return 1; }
+  store64(ptoken_type, TOKEN_LESS_EQUAL());
+  if (cmp_str(pchar, SYMBOL_LESS_EQUAL(), str_len(SYMBOL_LESS_EQUAL()))) { return 1; }
+
+  store64(psymbol_len, 1);
+  let current_char = load8(pchar);
+  store64(ptoken_type, TOKEN_ASSIGN());
+  if (current_char == SYMBOL_ASSIGN()) { return 1; }
+  store64(ptoken_type, TOKEN_OPEN_PAREN());
+  if (current_char == SYMBOL_OPEN_PAREN()) { return 1; }
+  store64(ptoken_type, TOKEN_CLOSE_PAREN());
+  if (current_char == SYMBOL_CLOSE_PAREN()) { return 1; }
+  store64(ptoken_type, TOKEN_OPEN_CURLY());
+  if (current_char == SYMBOL_OPEN_CURLY()) { return 1; }
+  store64(ptoken_type, TOKEN_CLOSE_CURLY());
+  if (current_char == SYMBOL_CLOSE_CURLY()) { return 1; }
+  store64(ptoken_type, TOKEN_SEMICOLON());
+  if (current_char == SYMBOL_SEMICOLON()) { return 1; }
+  store64(ptoken_type, TOKEN_PLUS());
+  if (current_char == SYMBOL_PLUS()) { return 1; }
+  store64(ptoken_type, TOKEN_MINUS());
+  if (current_char == SYMBOL_MINUS()) { return 1; }
+  store64(ptoken_type, TOKEN_ASTERISK());
+  if (current_char == SYMBOL_ASTERISK()) { return 1; }
+  store64(ptoken_type, TOKEN_LESS_THAN());
+  if (current_char == SYMBOL_LESS_THAN()) { return 1; }
+  store64(ptoken_type, TOKEN_GREATER_THAN());
+  if (current_char == SYMBOL_GREATER_THAN()) { return 1; }
+  store64(ptoken_type, TOKEN_COMMA());
+  if (current_char == SYMBOL_COMMA()) { return 1; }
+  return 0;
+}
+
+fn remove_whitespace(pcursor, peof) {
+  let condition = (load8(pcursor) == SYMBOL_NEWLINE());
+  if (pcursor == peof) { condition = 1; }
+
+  while (condition == 0) {
+    pcursor = pcursor + 1;
+    condition = (load8(pcursor) == SYMBOL_NEWLINE());
+    if (pcursor == peof) { condition = 1; }
+  }
+  return pcursor + 1;
+}
+
+fn lex_string(plexer_output, pcursor, peof) {
+  pcursor = pcursor + 1;
+  let pstart = pcursor;
+  
+  while ((load8(pcursor) == SYMBOL_QUOTE()) == 0) {
+    if (pcursor == peof) { throw_error("String literal not ended before end of file"); }
+    if (load8(pcursor) == SYMBOL_BACK_SLASH()) { pcursor = pcursor + 2; }
+    else { pcursor = pcursor + 1; }
+  }
+  
+  store64(plexer_output, TOKEN_STRING());
+  store64(plexer_output+8, 0);
+  store64(plexer_output+16, pstart);
+  store64(plexer_output+24, pcursor - pstart);
+
+  return pcursor + 1;
+}
+
+fn is_whitespace(pchar) {
+  let char = load8(pchar);
+  if (char == SYMBOL_SPACE()) { return 1; }
+  if (char == SYMBOL_TAB()) { return 1; }
+  if (char == SYMBOL_NEWLINE()) { return 1; }
+  return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+fn main(argc, pargv) {
+  if (argc < 2) {
+    throw_error("Invalid usage\n");
+  }
+
+  let pfilename = load64(pargv + 8);
+  print("Compiling ");
+  print(pfilename);
+  print("\n");
+
+  let pheap = request_heap(PAGE_SIZE());
+  let pstring_buffer = alloc(pheap, 256);
+
+
+  let source_len = 0;
+  let psource_buffer = load_source(pfilename, addr(source_len));
+  
+  let plexer_output = alloc(pheap, 4*8);
+
+
+
+
+  return (pheap < 0);
+}
